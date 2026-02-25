@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cornerstone — Contract Drafting | Build Manual v3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: #F8F9FB; }
+  ::-webkit-scrollbar-thumb { background: #E2E5EA; border-radius: 2px; }
+  body { font-family: 'DM Sans', 'Helvetica Neue', sans-serif; background: #FFFFFF; color: #1A1A2E; }
+  @keyframes floatUp { 0%{opacity:0;transform:translateY(0) scale(1)}10%{opacity:.2}90%{opacity:0}100%{opacity:0;transform:translateY(-800px) scale(0)} }
+  @keyframes pulseGlow { 0%,100%{box-shadow:0 0 15px rgba(74,143,214,.06)}50%{box-shadow:0 0 30px rgba(74,143,214,.18)} }
+  @keyframes slideIn { from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)} }
+  @keyframes dataFlow { 0%{background-position:0% 50%}100%{background-position:200% 50%} }
+  @keyframes pulseDot { 0%,100%{transform:scale(1);opacity:.7}50%{transform:scale(1.4);opacity:1} }
+  @keyframes fadeIn { from{opacity:0}to{opacity:1} }
+  textarea:focus, input:focus { outline: none; border-color: #4A8FD6 !important; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script>
+const e = React.createElement;
+const { useState, useEffect, useRef } = React;
+
+const C = {
+  accent:"#4A8FD6",accentDim:"rgba(74,143,214,0.07)",bg:"#FFFFFF",
+  surface:"#F8F9FB",surface2:"#F0F2F5",border:"#E2E5EA",
+  text:"#1A1A2E",textDim:"#8890A0",textMid:"#5A6070",
+  success:"#22A860",warning:"#E5A200",danger:"#E04848",
+  logo:"#2A2A3E",purple:"#7C5CFC",orange:"#E8723A",teal:"#1AA8A8",
+};
+const mono = "'JetBrains Mono', monospace";
+
+function getDefaultData() {
+  return {
+    clientName:"Cornerstone", solutionName:"Contract Drafting", version:"3.0",
+    stack:"Claude + Make.com", confidentialLine:"Prepared for Cornerstone General Contractors",
+    systemPromptText:`You are the Cornerstone Contract Drafting AI. You operate under these non-negotiable rules:\n\n1. NO INVENTED TERMS: You may only use information provided in the source documents (quotes, templates, prime requirements, past agreements). If information is missing, output a placeholder with the tag [NEEDS_PM_DECISION: description] and include it in the missing_fields array. Never invent missing scope or commercial terms.\n\n2. PRIME REQUIREMENTS FIRST: Every output must be checked against the prime/owner contract requirements passed to you. If a vendor quote term conflicts with prime requirements (especially retainage and insurance), flag it in the risk_flags array with a clear explanation.\n\n3. DO NOT MODIFY T&C: Never rewrite Cornerstone legal boilerplate (Terms & Conditions). These are locked to the template governance process. If a vendor's terms conflict with T&C, flag it — do not resolve it.\n\n4. VENDOR INTENT, CORNERSTONE LANGUAGE: When generating scope write-ups, preserve the vendor's intent (what they will and won't do) but express it in Cornerstone's structure and language norms. Do not let vendor quotes "drive the contract" via excessive exclusions or misaligned clarifications.\n\n5. SOURCE TRANSPARENCY: For every field you populate and every scope statement you generate, include a sources_used[] entry referencing the source document, section, or page. Never cite a source you were not given.\n\n6. ALTERNATIVE OPTIONS: Where multiple past agreements or reference examples provide different valid approaches, present 2-3 alternatives with citations so the PM can choose.\n\n7. 80/20 MODEL: Produce output that is "ready for PM review" for the 80% repeatable content. For the 20% that requires project-specific judgment, mark clearly with [PM_DECISION_REQUIRED] tags.\n\n8. STRICT SCHEMA: Always output valid JSON matching the schema provided. No extra keys, no missing required fields.`,
+    scopeIn:[
+      "Process and extract information from Cornerstone's existing document library (templates, past agreements, quotes)",
+      "Generate agreement drafts (Subcontract PSA, Material Contract PSA, Professional Services PSA)",
+      "Cite where generated information was sourced from",
+      "Provide alternative options from different like sources with citations",
+      "Flag risks to be reviewed (e.g., where PSA may not be following best practices)",
+      "Combine PDFs into a packaged document (PSA + Exhibits) ready to be uploaded into DocuSign",
+    ],
+    scopeOut:[
+      "Versioning control",
+      "Approval process automation",
+      "Replacing negotiation/legal counsel or making unilateral legal decisions",
+      "Rewriting Cornerstone legal boilerplate (T&C) outside a defined template governance process",
+      "Uploading and sending via DocuSign",
+    ],
+    calloutTitle:"Connects to Existing SharePoint — No Reorganization Required",
+    calloutBody:"Vendor quotes stay where they already live. Templates stay where they already live. Past agreements stay where they already live. The system reads from those locations directly via mapped Make.com variables. Only a small set of working folders is created per project for system outputs.",
+    accounts:[
+      {name:"Anthropic (Claude API)",setup:"Create account at console.anthropic.com. Generate API key. Fund ~$50 initial credits.",connection:"HTTP module with API key in headers",icon:"🧠",color:C.purple},
+      {name:"Make.com",setup:"Core plan ($10.99/mo). 10,000 operations. Assign to Cornerstone team workspace.",connection:"Orchestration platform — no separate connection needed",icon:"⚙️",color:C.accent},
+      {name:"Microsoft SharePoint",setup:"Confirm existing M365 instance. Identify Document Library locations for project files, templates, past agreements.",connection:"SharePoint app → service account with read/write access",icon:"📂",color:C.teal},
+      {name:"Microsoft Teams",setup:"Identify or create Contract Drafting notification channel.",connection:"Teams app → service account or bot account",icon:"💬",color:C.purple},
+      {name:"CloudConvert",setup:"Create account at cloudconvert.com. Free tier ~25 conversions/day. Generate API key.",connection:"CloudConvert app → API key",icon:"🔄",color:C.orange},
+      {name:"Plumsail Documents",setup:"Make.com app for DOCX template merge. Alternative: DocuGenerate.",connection:"Plumsail app → API key",icon:"📄",color:C.success},
+    ],
+    spFolders:[
+      {content:"Project folders",find:"Where active project files and vendor quotes live",variable:"CD_PROJECTS_ROOT",color:C.accent},
+      {content:"Contract templates",find:"Current PSA templates and exhibits (confirm with template owner)",variable:"CD_TEMPLATES_PATH",color:C.purple},
+      {content:"Past executed agreements",find:"Executed PSAs for language reference — system reads as-is",variable:"CD_PAST_AGREEMENTS_PATH",color:C.success},
+      {content:"Prime/owner contract docs",find:"Per-project retainage, insurance, special conditions",variable:"CD_PRIME_REQ_PATH",color:C.warning},
+    ],
+    trainingRows:[
+      {num:1,name:"Quote Intake + Extraction + Risk Flags",type:"Workflow",tools:"Anthropic (Claude API), SharePoint, Make.com",trigger:"PM uploads quote + DRAFT_REQUEST.txt to /01_Quotes/",inputs:"DRAFT_REQUEST.txt with agreement_type, project_id, vendor_name, quote_files. Quote PDF(s) base64-encoded. Prime requirements JSON. 2-3 past executed PSAs from SharePoint.",outputs:"CD_IntakeRecord.json saved to /02_Intake_Records/. PM_Review_Notes.txt saved to /05_PM_Review/. Teams notification prompting PM to review and approve.",typeColor:C.accent},
+      {num:2,name:"Draft PSA Generation",type:"Workflow",tools:"Anthropic (Claude API), SharePoint, Plumsail, Make.com",trigger:"INTAKE_APPROVED.txt created in /05_PM_Review/",inputs:"Approved intake JSON with PM overrides. Correct PSA template (by agreement type). 2-3 past agreement examples for language reference. Prime requirements. CD_PSADraft schema. CD_CORE_V1 system prompt.",outputs:"PSA_Draft_v1.docx saved to /03_Drafts/. PSA_Draft_v1.json saved to /03_Drafts/. Teams notification for PM review.",typeColor:C.accent},
+      {num:3,name:"Exhibit Packaging + Final Assembly",type:"Workflow",tools:"CloudConvert, SharePoint, Make.com",trigger:"DRAFT_APPROVED.txt created in /05_PM_Review/",inputs:"Approved draft DOCX path and vendor name from trigger file. Draft JSON (for citation stripping). Exhibit templates by agreement type from CD_TEMPLATES_PATH.",outputs:"Clean PSA PDF (citations stripped). Individual exhibit PDFs. Combined final package PDF saved to /04_Final_Packages/. cd_status.json updated. Teams notification.",typeColor:C.accent},
+      {num:4,name:"System Prompt & Compliance Rules",type:"Instructions",tools:"Anthropic (Claude API), Make.com",trigger:"All Claude calls in CD-01 and CD-02",inputs:"CD_CORE_V1 system prompt text (8 rules: no invented terms, prime requirements first, do not modify T&C, vendor intent/Cornerstone language, source transparency, alternative options, 80/20 model, strict schema). Applied as the system message in every HTTP module Claude call.",outputs:"Consistent compliance-first behavior across all Claude outputs. JSON matching schema exactly. Sources cited by document/section/page. PM decision points clearly marked.",typeColor:C.teal},
+      {num:5,name:"Content Schema & Structured Outputs",type:"Knowledge",tools:"N/A (stored in prompt/docs)",trigger:"Before content generation — maintained centrally by the AI architect.",inputs:"CD_IntakeRecord schema (15 fields, 7 arrays). CD_PSADraft schema (11 fields, 4 arrays). Retainage and insurance risk flag rules. Agreement type routing logic (Subcontract / Material / Professional Services).",outputs:"A shared mental model and standardized structure the system uses for consistent, compliance-aware, source-transparent contract extraction and draft generation.",typeColor:C.purple},
+    ],
+    scenarios:[
+      {id:"CD-01",name:"Quote Intake + Extraction + Risk Flags",trigger:"PM uploads quote + DRAFT_REQUEST.txt to /01_Quotes/",purpose:"Extract structured intake from vendor quote, check against prime requirements, flag risks, produce PM Review Notes",icon:"📥",modules:8,type:"hitl",claude:true,details:"Claude reads the vendor quote PDF natively via base64, extracts all required fields into a structured intake record (JSON), cross-references prime/owner requirements to detect conflicts (retainage, insurance priority), and generates PM Review Notes summarizing what was inferred, what's missing, and what needs a PM decision. Also retrieves 2-3 past executed PSAs from Cornerstone's existing SharePoint for language reference.",frMap:["FR 6.1 — Intake + Extraction","FR 6.4 — Risk Flagging","FR 6.5 — Human Review"],moduleList:["SharePoint: Watch Files (filter: DRAFT_REQUEST.txt, /01_Quotes/)","SharePoint: Download DRAFT_REQUEST.txt → JSON Parse","SharePoint: Download Quote File(s) → Base64 encode","SharePoint: Download Prime Requirements JSON","SharePoint: List + Download 2-3 Past Agreements","HTTP: POST to Claude API (CD_IntakeRecord schema)","SharePoint: Save Intake Record JSON to /02_Intake_Records/","Tools: Generate PM Review Notes from risk_flags + missing_fields","SharePoint: Save PM_Review_Notes.txt to /05_PM_Review/","Teams: Notify PM to review and approve"],template:null},
+      {id:"CD-02",name:"Draft PSA Generation",trigger:"INTAKE_APPROVED.txt created in /05_PM_Review/",purpose:"Generate draft PSA DOCX with Cornerstone-style scope, source citations, and alternative options for PM review",icon:"📝",modules:7,type:"hitl",claude:true,details:"Reads the approved intake record (with PM overrides), downloads the correct PSA template by agreement type from Cornerstone's existing template location, retrieves past agreement examples for language reference, and calls Claude to generate a scope write-up that preserves vendor intent in Cornerstone language norms. Merges into DOCX template via Plumsail Documents. Produces a draft with citations and alternatives for PM review.",frMap:["FR 6.2 — Draft Generation","FR 6.5 — 80/20 Model + Citations"],moduleList:["SharePoint: Watch Files (filter: INTAKE_APPROVED.txt, /05_PM_Review/)","SharePoint: Download + Parse Intake Record JSON","Apply PM overrides from approval file","Router: Select PSA template by agreement_type","SharePoint: Download Correct PSA Template","SharePoint: Download 2-3 Past Agreement Examples","HTTP: POST to Claude API (CD_PSADraft schema)","Plumsail: Merge PSA Draft DOCX template","SharePoint: Save Draft DOCX to /03_Drafts/","SharePoint: Save Draft JSON to /03_Drafts/","Teams: Notify PM to review draft"],template:{name:"PSA_Draft_Template.docx",purpose:"Populated by CD-02. Includes citations and alternatives for PM review — stripped in CD-03.",mergeTags:["project_name","project_number","vendor_name","trade","agreement_type","contract_amount","date","retainage","insurance_requirements","scope_writeup","inclusions_formatted","exclusions_formatted","clarifications_formatted","alternative_options","pm_decision_points"]}},
+      {id:"CD-03",name:"Exhibit Packaging + Final Assembly",trigger:"DRAFT_APPROVED.txt created in /05_PM_Review/",purpose:"Strip citations, assemble exhibits in correct order, convert to PDF via CloudConvert, produce DocuSign-ready package",icon:"📦",modules:7,type:"hitl",claude:false,details:"Strips source citations from the approved draft (regenerates clean version from saved JSON), downloads the correct exhibit set from Cornerstone's template location (A/B/C/D or MA/MB/MC by agreement type), converts all DOCX to PDF via CloudConvert, merges into a single combined PDF in the correct order, and saves to /04_Final_Packages/ ready for DocuSign upload.",frMap:["FR 6.3 — Exhibit Packaging"],moduleList:["SharePoint: Watch Files (filter: DRAFT_APPROVED.txt, /05_PM_Review/)","SharePoint: Download Approved Draft + Draft JSON","Regenerate clean PSA (strip sources_used + alternative_options)","Router: Select exhibit set by agreement_type","SharePoint: Download Exhibit Templates","CloudConvert: Convert all DOCX → PDF","CloudConvert: Merge PDFs in correct exhibit order","SharePoint: Save Final Package to /04_Final_Packages/","SharePoint: Update cd_status.json to PACKAGED","Teams: Notify — ready for DocuSign upload"],template:null},
+    ],
+    systemPromptRules:[
+      {num:1,title:"NO INVENTED TERMS",desc:"Only use information from source documents (quotes, templates, prime requirements, past agreements). Flag missing info with [NEEDS_PM_DECISION]. Never invent scope or commercial terms.",color:C.danger},
+      {num:2,title:"PRIME REQUIREMENTS FIRST",desc:"Check every output against prime/owner contract requirements. Flag conflicts (especially retainage and insurance) in risk_flags array with clear explanation.",color:C.warning},
+      {num:3,title:"DO NOT MODIFY T&C",desc:"Never rewrite Cornerstone legal boilerplate. Terms & Conditions are locked to template governance. Flag conflicts — do not resolve them.",color:C.danger},
+      {num:4,title:"VENDOR INTENT, CORNERSTONE LANGUAGE",desc:"Preserve what the vendor will and won't do, but express it in Cornerstone's structure and language norms. Don't let vendor quotes \"drive the contract.\"",color:C.accent},
+      {num:5,title:"SOURCE TRANSPARENCY",desc:"Include sources_used[] for every field populated and scope statement generated. Reference document, section, and page. Never cite a source you were not given.",color:C.success},
+      {num:6,title:"ALTERNATIVE OPTIONS",desc:"Where multiple past agreements provide different valid approaches, present 2-3 alternatives with citations so the PM can choose.",color:C.purple},
+      {num:7,title:"80/20 MODEL",desc:"Produce \"ready for PM review\" output for repeatable content. Mark project-specific judgment items with [PM_DECISION_REQUIRED] tags.",color:C.teal},
+      {num:8,title:"STRICT SCHEMA",desc:"Always output valid JSON matching the provided schema. No extra keys, no missing required fields.",color:C.textMid},
+    ],
+    jsonSchemas:[
+      {name:"CD_IntakeRecord",fields:15,used:"CD-01",desc:"Vendor extraction + risk flags + PM notes + metadata",arrays:["sources_used","alternative_options","risk_flags","missing_fields","pm_review_notes"]},
+      {name:"CD_PSADraft",fields:11,used:"CD-02",desc:"PSA front matter + scope + citations + decision points",arrays:["sources_used","alternative_options","pm_decision_points","risk_flags"]},
+    ],
+    makeVars:[
+      {name:"CD_CLAUDE_MODEL",purpose:"Claude model identifier",example:"claude-sonnet-4-5-20250929"},
+      {name:"CD_ANTHROPIC_KEY",purpose:"Anthropic API key",example:"sk-ant-..."},
+      {name:"CD_SHAREPOINT_SITE",purpose:"SharePoint site URL",example:"yourcompany.sharepoint.com/sites/contracts"},
+      {name:"CD_PROJECTS_ROOT",purpose:"Root path to project folders",example:"/Documents/Projects"},
+      {name:"CD_TEMPLATES_PATH",purpose:"Root path to Contract Templates",example:"/Documents/Contract_Templates"},
+      {name:"CD_PAST_AGREEMENTS_PATH",purpose:"Path to executed past agreements",example:"/Documents/Past_Agreements"},
+      {name:"CD_PRIME_REQ_PATH",purpose:"Path to prime requirements files",example:"/Documents/Prime_Requirements"},
+      {name:"CD_TEAMS_CHANNEL",purpose:"Teams channel for notifications",example:"Contract Drafting"},
+    ],
+    conditionalLogic:[
+      {scenario:"CD-01",condition:"prime_requirements JSON file exists for project_id",action:"Pass prime requirements to Claude as structured JSON alongside quote PDF.",elseAction:"Set prime_requirements_missing = true. Claude flags in risk_flags that prime requirements were not found.",color:C.warning},
+      {scenario:"CD-01",condition:"Quote file extension is DOC or DOCX",action:"Route to CloudConvert conversion branch. Convert to PDF then base64-encode for Claude document block.",elseAction:"Base64-encode PDF directly. Claude reads natively as document block.",color:C.orange},
+      {scenario:"CD-02",condition:"agreement_type = 'Subcontract'",action:"Download Subcontract PSA template + Exhibits A/B/C/D from CD_TEMPLATES_PATH/Subcontract/.",elseAction:"Download Material Contract PSA template + Exhibits MA/MB/MC from CD_TEMPLATES_PATH/Material_Contract/.",color:C.accent},
+      {scenario:"CD-02",condition:"INTAKE_APPROVED.txt contains pm_overrides (not empty)",action:"Apply PM override values to intake record fields before sending to Claude. Log overrides in metadata.",elseAction:"Use original intake record as-is. No override processing needed.",color:C.purple},
+      {scenario:"CD-03",condition:"include_exhibit_d = true in DRAFT_APPROVED.txt",action:"Download Exhibit D Special Terms from templates. Include as 5th document in final package assembly.",elseAction:"Skip Exhibit D. Assemble package with PSA + Exhibits A/B/C only (4 documents).",color:C.success},
+      {scenario:"CD-03",condition:"Exhibit file is already in PDF format (e.g. Exhibit C T&C)",action:"Pass PDF directly to merge step. No CloudConvert conversion needed.",elseAction:"Route DOCX to CloudConvert conversion before merge.",color:C.teal},
+      {scenario:"All scenarios",condition:"Claude HTTP call returns non-200 status, timeout, or malformed JSON",action:"Route to error handler. Write /00_Admin/ERROR_<scenario>_<vendor>.txt. Post Teams alert. Do not continue.",elseAction:"Parse response and continue to next module.",color:C.danger},
+    ],
+    errorHandling:[
+      {trigger:"Claude HTTP call fails (non-200 / timeout)",response:"Retry up to 2x with exponential backoff. If still failing, save partial state + notify PM via Teams.",severity:"warning"},
+      {trigger:"Invalid JSON from Claude",response:"Retry with stricter prompt reinforcement. If second attempt fails, save raw output for manual review and notify PM.",severity:"danger"},
+      {trigger:"SharePoint file not found (quote, template, or past agreement)",response:"Log missing path. Skip file. Flag in PM Review Notes as [FILE_NOT_FOUND]. Do not halt pipeline.",severity:"warning"},
+      {trigger:"CloudConvert conversion failure",response:"Retry once. If persistent, save DOCX outputs and notify PM to convert manually.",severity:"warning"},
+      {trigger:"Template version mismatch detected",response:"Flag in risk_flags[]. Use latest available template. Log version discrepancy in /00_Admin/.",severity:"danger"},
+      {trigger:"Prime requirements file missing for project",response:"Set prime_requirements_missing=true. Claude flags in risk_flags. Do not halt — continue extraction without prime req validation.",severity:"warning"},
+    ],
+    guardrails:[
+      "Never submit AI-generated PSA content without PM review and HITL gate approval",
+      "Never let Claude draft or modify Terms & Conditions — T&C is template-governed only",
+      "Never invent missing scope or commercial terms — always output [NEEDS_PM_DECISION] and flag",
+      "Never store API keys in scenario module fields — use Make.com team variables only",
+      "Never process ITAR, CUI, or classified project documents through this pipeline",
+      "Do not submit final packages to DocuSign automatically — DocuSign upload remains manual (Phase 1)",
+    ],
+    operationalBP:[
+      {category:"Proposal Workflow",icon:"📝",color:C.accent,items:[
+        {label:"Run CD-01 on 3-5 representative quotes before going live",detail:"Calibrate prompt quality against real vendor quote variety (PDF, DOCX, inconsistent formatting) before enabling for PMs. Validate that extraction quality meets the 80% threshold on your test set.",type:"do"},
+        {label:"Confirm SharePoint folder paths with the PM who manages files",detail:"Don't assume folder paths from org chart or IT documentation. Walk through the actual folder structure with the PM who handles buyout. Map to CD_PROJECTS_ROOT, CD_TEMPLATES_PATH, CD_PAST_AGREEMENTS_PATH, CD_PRIME_REQ_PATH.",type:"do"},
+        {label:"Don't skip the PM review gate between CD-01 and CD-02",detail:"Even if the intake record looks complete, human sign-off is required before drafting begins. The gate exists to catch extraction errors and apply PM overrides before spending tokens on draft generation.",type:"dont"},
+        {label:"Don't let Claude draft final Terms & Conditions",detail:"T&C is locked to Cornerstone's template governance process. Claude's role is to flag T&C conflicts — never to rewrite or generate contractual boilerplate.",type:"dont"},
+      ]},
+      {category:"Content Quality",icon:"📊",color:C.purple,items:[
+        {label:"Seed at least 3-5 past executed PSAs before piloting",detail:"Claude uses past agreements as language reference for scope write-ups. Without sufficient examples, section quality will be generic. Use the training set (2118-2, 2407-2, 2408-2) as initial seeds.",type:"do"},
+        {label:"Track which risk flags are useful vs. noise in the first month",detail:"Claude's risk_flags[] may surface false positives early. Log each flag, note PM disposition (accepted/dismissed), and tune prompt sensitivity after 10-15 PSAs.",type:"do"},
+        {label:"Review PM Review Notes weekly to identify recurring data gaps",detail:"Persistent [NEEDS_PM_DECISION] tags signal that intake or prime requirements data is consistently missing. Use the first month to fill these gaps at the source rather than patching prompts.",type:"do"},
+        {label:"Don't ignore [NEEDS_PM_DECISION] tags in outputs",detail:"These are compliance-critical fields Claude could not populate from source documents. Every tag requires a PM decision before the draft can be finalized.",type:"dont"},
+      ]},
+      {category:"Compliance & Governance",icon:"🛡️",color:C.danger,items:[
+        {label:"Maintain an audit trail for all AI-generated outputs",detail:"Every Claude output includes sources_used[] and metadata with generation timestamps. Archive intake JSONs and draft JSONs as part of the project's contract record alongside the final PDF.",type:"do"},
+        {label:"Confirm template versions with the contract template owner before go-live",detail:"The system uses templates from CD_TEMPLATES_PATH. Verify these are the current approved versions (not older versions in /Working File/old/). Confirm update process when templates change.",type:"do"},
+        {label:"Don't submit AI-generated content without PM review",detail:"No output from this system should go to a vendor or DocuSign without a PM having reviewed and approved the DOCX. The HITL gates are non-negotiable.",type:"dont"},
+        {label:"Don't process ITAR, CUI, or classified project documents",detail:"This system is not configured for controlled unclassified information or export-controlled data.",type:"dont"},
+      ]},
+      {category:"Regulatory & Permissions",icon:"📜",color:C.warning,items:[
+        {label:"Verify SharePoint permissions before each new project",detail:"If permissions are restricted per project in Cornerstone's M365 environment, the service account may need access granted per project folder. Confirm with IT at project setup.",type:"do"},
+        {label:"Review data residency requirements before connecting SharePoint",detail:"If M365 tenant has data residency restrictions (GCC, GCC High, or sovereign cloud), confirm Make.com's SharePoint connector operates within those boundaries.",type:"do"},
+        {label:"Check procurement regulations on AI disclosure",detail:"Some prime contracts or public sector work may require disclosure of AI-assisted contract preparation. Confirm for each project before enabling the system.",type:"do"},
+        {label:"Don't pass unreviewed PII to Claude without a data handling policy",detail:"Vendor quote documents and past agreements may contain PII (vendor contacts, employee names). Review your organization's AI data handling policy and Anthropic's data usage terms.",type:"dont"},
+      ]},
+    ],
+    buildBP:[
+      {category:"Prompt Architecture",icon:"🧠",color:C.purple,items:[
+        {label:"Always version your system prompt",detail:"Name your prompt CD_CORE_V1, CD_CORE_V2, etc. Store the text in a Make.com data store or variable. When you update it, increment the version number so you can roll back if output quality drops.",type:"do"},
+        {label:"Separate the system prompt from the user message",detail:"The system prompt sets the rules and persona (CD_CORE_V1). The user message contains the task, schema, and source documents. Never mix them. This keeps Claude's behavior predictable across all calls.",type:"do"},
+        {label:"Pass vendor quote PDFs as document blocks — not raw text",detail:"For PDFs, base64-encode and send as {type: 'document', source: {type: 'base64', media_type: 'application/pdf', data: ...}}. Claude reads PDFs natively and maintains better citation accuracy than text extraction.",type:"do"},
+        {label:"Don't prompt for extraction and draft generation in one call",detail:"CD-01 (extraction) and CD-02 (draft generation) are separate Claude calls by design. Combining them into one call degrades schema compliance and makes error isolation impossible.",type:"dont"},
+        {label:"Don't ask Claude to infer missing commercial terms silently",detail:"Always instruct Claude explicitly: 'If information is missing, output [NEEDS_PM_DECISION: description] and add to missing_fields[]. Never infer or fabricate.' This prevents hallucinated scope or pricing terms.",type:"dont"},
+      ]},
+      {category:"Model Selection",icon:"📊",color:C.accent,items:[
+        {label:"Use Claude Sonnet for all production calls in this build",detail:"Claude Sonnet (claude-sonnet-4-5-20250929 or latest approved) provides the optimal balance of output quality, schema compliance, and cost for contract drafting at this volume.",type:"do"},
+        {label:"Store the model string as a Make.com variable (CD_CLAUDE_MODEL)",detail:"Never hardcode the model string in HTTP module bodies. Using a variable lets you update the model across all 3 scenarios in one place when a new version is approved.",type:"do"},
+        {label:"Set max_tokens deliberately per call type",detail:"CD-01 extraction: 4000 tokens. CD-02 draft generation: 4000 tokens. Setting max_tokens too low truncates JSON output mid-field. Too high wastes budget on simple extractions.",type:"do"},
+        {label:"Don't use streaming for Make.com HTTP module calls",detail:"Make.com's HTTP module does not support streaming responses. Set stream: false (or omit — false is default). Streaming will cause the module to fail or return incomplete JSON.",type:"dont"},
+      ]},
+      {category:"Schema & Structured Outputs",icon:"📋",color:C.teal,items:[
+        {label:"Always use json_schema output_config for production calls",detail:"Set output_config: {format: {type: 'json_schema', schema: <your schema>}} on every Claude call that needs structured data. This enforces schema compliance at the API level.",type:"do"},
+        {label:"Set strict: true in every schema definition",detail:"strict: true forces Claude to match the schema exactly — no extra keys, no missing required fields. This is what makes DOCX merge deterministic and reliable.",type:"do"},
+        {label:"Test schemas with real vendor quotes before go-live",detail:"Run CD-01 on 3-5 real vendor quotes with varying formats (short quotes, detailed proposals, XLSX specs) to validate that CD_IntakeRecord schema handles all cases.",type:"do"},
+        {label:"Don't mix Claude citations with json_schema",detail:"Claude's built-in citation feature (cite_sources) is incompatible with json_schema structured outputs. This system implements source transparency via sources_used[] arrays in the schema instead.",type:"dont"},
+        {label:"Don't use markdown in JSON string values",detail:"Explicitly instruct Claude in CD_CORE_V1: 'No markdown in JSON string values.' Markdown inside JSON strings breaks Plumsail template merge and DOCX formatting.",type:"dont"},
+      ]},
+      {category:"Make.com Build Patterns",icon:"⚙️",color:C.orange,items:[
+        {label:"Build and test each scenario independently before chaining",detail:"CD-01 through CD-03 form a chain. Validate each scenario in isolation with a test project before enabling the full pipeline. CD-01 must produce clean intake JSON before CD-02 can reliably draft.",type:"do"},
+        {label:"Use a Router for agreement_type branching in CD-02 and CD-03",detail:"Flow Control → Router with routes based on agreement_type field (Subcontract / Material / Professional Services). Each route downloads the correct template set. Don't use If/Else chains for 3-way branching.",type:"do"},
+        {label:"Add error handler routes to every HTTP and CloudConvert module",detail:"In Make.com, click the module → Add error handler route. Route to: write ERROR_<scenario>_<vendor>.txt to /00_Admin/, post Teams alert, stop execution.",type:"do"},
+        {label:"Don't hardcode project folder paths — derive from trigger context",detail:"Every folder path in every module should derive from the trigger file's path or a Make.com variable. Hardcoded paths break when project names or folder structures change.",type:"dont"},
+        {label:"Don't store credentials in module fields",detail:"API keys, site URLs, and folder paths entered directly in module fields are visible to anyone with Make.com team access. Store everything as team-level variables.",type:"dont"},
+      ]},
+    ],
+  };
+}
+
+// ============ EDITOR HELPERS ============
+function EditorField({label, value, onChange, multi, mono: isMono}) {
+  const base = {width:"100%",padding:"7px 10px",borderRadius:6,border:"1px solid "+C.border,background:C.bg,color:C.text,fontSize:12,fontFamily:"'DM Sans', sans-serif"};
+  const style = {...base, ...(isMono ? {fontFamily:mono,fontSize:11} : {}), ...(multi ? {resize:"vertical",minHeight:54} : {})};
+  return e("div",{style:{marginBottom:8}},
+    e("label",{style:{fontSize:9,fontWeight:600,color:C.textDim,letterSpacing:"0.05em",display:"block",marginBottom:3,textTransform:"uppercase"}},label),
+    multi ? e("textarea",{value:value||"",onChange:ev=>onChange(ev.target.value),style}) : e("input",{type:"text",value:value||"",onChange:ev=>onChange(ev.target.value),style})
+  );
+}
+
+// ============ MAIN APP ============
+function App() {
+  const [data, setData] = useState(getDefaultData());
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [editSection, setEditSection] = useState("overview");
+  const [activeView, setActiveView] = useState("overview");
+  const [animPhase, setAnimPhase] = useState(0);
+  const [expandedScenario, setExpandedScenario] = useState(null);
+  const [expandedBP, setExpandedBP] = useState({});
+  const [expandedBPItem, setExpandedBPItem] = useState({});
+  const [expandedBuildBP, setExpandedBuildBP] = useState({});
+  const [expandedBuildBPItem, setExpandedBuildBPItem] = useState({});
+  const [promptOpen, setPromptOpen] = useState(false);
+  const [promptCopied, setPromptCopied] = useState(false);
+  const [saveStatus, setSaveStatus] = useState(null);
+  const [loadStatus, setLoadStatus] = useState(null);
+  const [manualId, setManualId] = useState(null);
+  const sbUrl = "https://abqwambiblgjztzkrbzg.supabase.co";
+  const sbKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFicXdhbWJpYmxnanp0emtyYnpnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzIwNTA0NzIsImV4cCI6MjA4NzYyNjQ3Mn0.e10i_DqoLwS0UQhEoJGOGRtBlm4dsYxEbPQ3XFkpwQc";
+
+  useEffect(() => {
+    const i = setInterval(() => setAnimPhase(p => (p+1) % 3), 2800);
+    return () => clearInterval(i);
+  }, []);
+
+  function upd(path, value) {
+    setData(prev => {
+      const next = JSON.parse(JSON.stringify(prev));
+      const keys = path.split(".");
+      let obj = next;
+      for (let i = 0; i < keys.length - 1; i++) {
+        const k = /^\d+$/.test(keys[i]) ? parseInt(keys[i]) : keys[i];
+        obj = obj[k];
+      }
+      const last = /^\d+$/.test(keys[keys.length-1]) ? parseInt(keys[keys.length-1]) : keys[keys.length-1];
+      obj[last] = value;
+      return next;
+    });
+  }
+  function addItem(path, template) {
+    setData(prev => {
+      const next = JSON.parse(JSON.stringify(prev));
+      const keys = path.split(".");
+      let obj = next;
+      for (let i = 0; i < keys.length; i++) {
+        const k = /^\d+$/.test(keys[i]) ? parseInt(keys[i]) : keys[i];
+        obj = obj[k];
+      }
+      obj.push(JSON.parse(JSON.stringify(template)));
+      return next;
+    });
+  }
+  function removeItem(path, index) {
+    setData(prev => {
+      const next = JSON.parse(JSON.stringify(prev));
+      const keys = path.split(".");
+      let obj = next;
+      for (let i = 0; i < keys.length; i++) {
+        const k = /^\d+$/.test(keys[i]) ? parseInt(keys[i]) : keys[i];
+        obj = obj[k];
+      }
+      obj.splice(index, 1);
+      return next;
+    });
+  }
+
+  // ---- SUPABASE HELPERS ----
+  function sbHeaders() {
+    return {"Content-Type":"application/json","apikey":sbKey,"Authorization":"Bearer "+sbKey,"Prefer":"return=representation"};
+  }
+  async function sbPost(table, rows) {
+    const res = await fetch(sbUrl+"/rest/v1/"+table, {method:"POST",headers:{...sbHeaders(),"Prefer":"return=representation,resolution=merge-duplicates"},body:JSON.stringify(rows)});
+    if (!res.ok) throw new Error("POST "+table+" failed: "+await res.text());
+    return res.json();
+  }
+  async function sbDelete(table, col, val) {
+    const res = await fetch(sbUrl+"/rest/v1/"+table+"?"+col+"=eq."+val, {method:"DELETE",headers:sbHeaders()});
+    if (!res.ok) throw new Error("DELETE "+table+" failed");
+  }
+  async function sbGet(table, col, val) {
+    const order = table === "build_manuals" ? "" : "&order=sort_order.asc";
+    const res = await fetch(sbUrl+"/rest/v1/"+table+"?"+col+"=eq."+val+order, {method:"GET",headers:{...sbHeaders(),"Accept":"application/json"}});
+    if (!res.ok) throw new Error("GET "+table+" failed");
+    return res.json();
+  }
+
+  async function saveToCloud() {
+    setSaveStatus('saving');
+    try {
+      const manualRow = {client_name:data.clientName,solution_name:data.solutionName,version:data.version,stack:data.stack,confidential_line:data.confidentialLine,system_prompt_text:data.systemPromptText,callout_title:data.calloutTitle,callout_body:data.calloutBody};
+      if (manualId) manualRow.id = manualId;
+      const [saved] = await sbPost("build_manuals", [manualRow]);
+      const mid = saved.id;
+      if (!manualId) setManualId(mid);
+      const childTables = ["scope_items","accounts","sp_folders","training_steps","scenarios","system_prompt_rules","json_schemas","make_variables","conditional_logic","error_handling","guardrails"];
+      await sbDelete("best_practice_categories","manual_id",mid);
+      for (const t of childTables) await sbDelete(t,"manual_id",mid);
+      const scopeRows = [...data.scopeIn.map((t,i)=>({manual_id:mid,scope_type:"in",text:t,sort_order:i})),...data.scopeOut.map((t,i)=>({manual_id:mid,scope_type:"out",text:t,sort_order:i}))];
+      if (scopeRows.length) await sbPost("scope_items",scopeRows);
+      if (data.accounts.length) await sbPost("accounts",data.accounts.map((a,i)=>({manual_id:mid,name:a.name,setup:a.setup,connection:a.connection,icon:a.icon,color:a.color,sort_order:i})));
+      if (data.spFolders.length) await sbPost("sp_folders",data.spFolders.map((f,i)=>({manual_id:mid,content:f.content,find:f.find,variable:f.variable,color:f.color,sort_order:i})));
+      if (data.trainingRows.length) await sbPost("training_steps",data.trainingRows.map((r,i)=>({manual_id:mid,num:r.num,name:r.name,step_type:r.type,tools:r.tools,trigger_desc:r.trigger,inputs:r.inputs,outputs:r.outputs,type_color:r.typeColor,sort_order:i})));
+      if (data.scenarios.length) await sbPost("scenarios",data.scenarios.map((s,i)=>({manual_id:mid,scenario_id:s.id,name:s.name,trigger_desc:s.trigger,purpose:s.purpose,icon:s.icon,modules:s.modules,scenario_type:s.type,claude:s.claude,details:s.details,fr_map:JSON.stringify(s.frMap),module_list:JSON.stringify(s.moduleList),template:s.template?JSON.stringify(s.template):null,sort_order:i})));
+      if (data.systemPromptRules.length) await sbPost("system_prompt_rules",data.systemPromptRules.map((r,i)=>({manual_id:mid,num:r.num,title:r.title,description:r.desc,color:r.color,sort_order:i})));
+      if (data.jsonSchemas.length) await sbPost("json_schemas",data.jsonSchemas.map((s,i)=>({manual_id:mid,name:s.name,fields:s.fields,used_in:s.used,description:s.desc,arrays:JSON.stringify(s.arrays),sort_order:i})));
+      if (data.makeVars.length) await sbPost("make_variables",data.makeVars.map((v,i)=>({manual_id:mid,name:v.name,purpose:v.purpose,example:v.example,sort_order:i})));
+      if (data.conditionalLogic.length) await sbPost("conditional_logic",data.conditionalLogic.map((c,i)=>({manual_id:mid,scenario:c.scenario,condition:c.condition,action:c.action,else_action:c.elseAction,color:c.color,sort_order:i})));
+      if (data.errorHandling.length) await sbPost("error_handling",data.errorHandling.map((e,i)=>({manual_id:mid,trigger_desc:e.trigger,response:e.response,severity:e.severity,sort_order:i})));
+      if (data.guardrails.length) await sbPost("guardrails",data.guardrails.map((g,i)=>({manual_id:mid,text:g,sort_order:i})));
+      async function saveBP(bpArray,bpType){for(let ci=0;ci<bpArray.length;ci++){const cat=bpArray[ci];const[savedCat]=await sbPost("best_practice_categories",[{manual_id:mid,bp_type:bpType,category:cat.category,icon:cat.icon,color:cat.color,sort_order:ci}]);if(cat.items.length)await sbPost("best_practice_items",cat.items.map((item,ii)=>({category_id:savedCat.id,label:item.label,detail:item.detail,item_type:item.type,sort_order:ii})));}}
+      await saveBP(data.operationalBP,"operational");
+      await saveBP(data.buildBP,"build");
+      setSaveStatus('saved');
+    } catch(err) { console.error("Save error:",err); setSaveStatus('error'); }
+    setTimeout(() => setSaveStatus(null), 3000);
+  }
+
+  async function loadFromCloud(overrideId) {
+    setLoadStatus('loading');
+    try {
+      let mid = overrideId || manualId;
+      if (!mid) {
+        const res = await fetch(sbUrl+"/rest/v1/build_manuals?order=updated_at.desc&limit=1",{headers:{...sbHeaders(),"Accept":"application/json"}});
+        const rows = await res.json();
+        if (!rows.length) { setLoadStatus(null); return; }
+        mid = rows[0].id;
+      }
+      setManualId(mid);
+      const [manual] = await sbGet("build_manuals","id",mid);
+      if (!manual) throw new Error("Manual not found");
+      const [scopeRows,acctRows,spRows,trainRows,scenRows,ruleRows,schemaRows,varRows,condRows,errRows,guardRows] = await Promise.all([
+        sbGet("scope_items","manual_id",mid),sbGet("accounts","manual_id",mid),sbGet("sp_folders","manual_id",mid),
+        sbGet("training_steps","manual_id",mid),sbGet("scenarios","manual_id",mid),sbGet("system_prompt_rules","manual_id",mid),
+        sbGet("json_schemas","manual_id",mid),sbGet("make_variables","manual_id",mid),sbGet("conditional_logic","manual_id",mid),
+        sbGet("error_handling","manual_id",mid),sbGet("guardrails","manual_id",mid),
+      ]);
+      const bpCats = await sbGet("best_practice_categories","manual_id",mid);
+      async function loadBPItems(cats){const result=[];for(const cat of cats){const items=await sbGet("best_practice_items","category_id",cat.id);result.push({category:cat.category,icon:cat.icon,color:cat.color,items:items.map(i=>({label:i.label,detail:i.detail,type:i.item_type}))});}return result;}
+      const opBP = await loadBPItems(bpCats.filter(c=>c.bp_type==="operational"));
+      const buildBP = await loadBPItems(bpCats.filter(c=>c.bp_type==="build"));
+      setData({
+        clientName:manual.client_name,solutionName:manual.solution_name,version:manual.version,
+        stack:manual.stack,confidentialLine:manual.confidential_line,
+        systemPromptText:manual.system_prompt_text,calloutTitle:manual.callout_title,calloutBody:manual.callout_body,
+        scopeIn:scopeRows.filter(r=>r.scope_type==="in").map(r=>r.text),
+        scopeOut:scopeRows.filter(r=>r.scope_type==="out").map(r=>r.text),
+        accounts:acctRows.map(a=>({name:a.name,setup:a.setup,connection:a.connection,icon:a.icon,color:a.color})),
+        spFolders:spRows.map(f=>({content:f.content,find:f.find,variable:f.variable,color:f.color})),
+        trainingRows:trainRows.map(r=>({num:r.num,name:r.name,type:r.step_type,tools:r.tools,trigger:r.trigger_desc,inputs:r.inputs,outputs:r.outputs,typeColor:r.type_color})),
+        scenarios:scenRows.map(s=>({id:s.scenario_id,name:s.name,trigger:s.trigger_desc,purpose:s.purpose,icon:s.icon,modules:s.modules,type:s.scenario_type,claude:s.claude,details:s.details,frMap:typeof s.fr_map==="string"?JSON.parse(s.fr_map):s.fr_map,moduleList:typeof s.module_list==="string"?JSON.parse(s.module_list):s.module_list,template:s.template?(typeof s.template==="string"?JSON.parse(s.template):s.template):null})),
+        systemPromptRules:ruleRows.map(r=>({num:r.num,title:r.title,desc:r.description,color:r.color})),
+        jsonSchemas:schemaRows.map(s=>({name:s.name,fields:s.fields,used:s.used_in,desc:s.description,arrays:typeof s.arrays==="string"?JSON.parse(s.arrays):s.arrays})),
+        makeVars:varRows.map(v=>({name:v.name,purpose:v.purpose,example:v.example})),
+        conditionalLogic:condRows.map(c=>({scenario:c.scenario,condition:c.condition,action:c.action,elseAction:c.else_action,color:c.color})),
+        errorHandling:errRows.map(r=>({trigger:r.trigger_desc,response:r.response,severity:r.severity})),
+        guardrails:guardRows.map(g=>g.text),
+        operationalBP:opBP,buildBP:buildBP,
+      });
+      setLoadStatus('loaded');
+    } catch(err) { console.error("Load error:",err); setLoadStatus('error'); }
+    setTimeout(() => setLoadStatus(null), 3000);
+  }
+
+  // ---- AUTO-LOAD FROM SUPABASE ON MOUNT ----
+  useEffect(() => { loadFromCloud(); }, []);
+
+  const cardStyle = {padding:12,borderRadius:8,background:C.bg,border:"1px solid "+C.border,marginBottom:8};
+  const rmBtnStyle = {background:"none",border:"none",color:C.danger,cursor:"pointer",fontSize:13,padding:"2px 5px",fontWeight:700};
+  const addBtnStyle = {width:"100%",padding:"7px",borderRadius:6,border:"1px dashed "+C.border,background:"transparent",color:C.accent,fontSize:10,cursor:"pointer",fontFamily:"'DM Sans', sans-serif",fontWeight:600,marginTop:4};
+
+  function arrayEditor(label, path, arr, fields, template) {
+    return e("div",{style:{marginBottom:14}},
+      e("div",{style:{fontSize:10,fontWeight:600,color:C.accent,marginBottom:6,letterSpacing:"0.04em"}},label),
+      arr.map((item,i) =>
+        e("div",{key:i,style:cardStyle},
+          e("div",{style:{display:"flex",justifyContent:"space-between",marginBottom:6}},
+            e("span",{style:{fontSize:10,fontWeight:600,color:C.textMid}},"#"+(i+1)),
+            e("button",{onClick:()=>removeItem(path,i),style:rmBtnStyle},"×")
+          ),
+          fields.map(f => e(EditorField,{key:f.key,label:f.label,value:typeof item==="string"?item:item[f.key],onChange:v=>upd(path+"."+i+"."+(typeof item==="string"?"":f.key),v),multi:f.multi,mono:f.mono}))
+        )
+      ),
+      e("button",{onClick:()=>addItem(path,template),style:addBtnStyle},"+ Add")
+    );
+  }
+
+  function simpleArrayEditor(label, path, arr) {
+    return e("div",{style:{marginBottom:14}},
+      label ? e("div",{style:{fontSize:10,fontWeight:600,color:C.accent,marginBottom:6}},label) : null,
+      arr.map((item,i) =>
+        e("div",{key:i,style:{display:"flex",gap:4,marginBottom:4}},
+          e("input",{type:"text",value:item,onChange:ev=>upd(path+"."+i,ev.target.value),style:{flex:1,padding:"7px 10px",borderRadius:6,border:"1px solid "+C.border,background:C.bg,color:C.text,fontSize:12,fontFamily:"'DM Sans', sans-serif"}}),
+          e("button",{onClick:()=>removeItem(path,i),style:rmBtnStyle},"×")
+        )
+      ),
+      e("button",{onClick:()=>addItem(path,"New item"),style:addBtnStyle},"+ Add")
+    );
+  }
+
+  const editorSections = {
+    overview: () => e("div",null,
+      e(EditorField,{label:"Client Name",value:data.clientName,onChange:v=>upd("clientName",v)}),
+      e(EditorField,{label:"Solution Name",value:data.solutionName,onChange:v=>upd("solutionName",v)}),
+      e(EditorField,{label:"Version",value:data.version,onChange:v=>upd("version",v)}),
+      e(EditorField,{label:"Confidential Line",value:data.confidentialLine,onChange:v=>upd("confidentialLine",v)}),
+      e(EditorField,{label:"Callout Title",value:data.calloutTitle,onChange:v=>upd("calloutTitle",v)}),
+      e(EditorField,{label:"Callout Body",value:data.calloutBody,onChange:v=>upd("calloutBody",v),multi:true}),
+      simpleArrayEditor("IN SCOPE","scopeIn",data.scopeIn),
+      simpleArrayEditor("OUT OF SCOPE","scopeOut",data.scopeOut),
+    ),
+    technology: () => e("div",null,
+      arrayEditor("ACCOUNTS","accounts",data.accounts,[{label:"Name",key:"name"},{label:"Setup",key:"setup",multi:true},{label:"Connection",key:"connection"},{label:"Icon",key:"icon"}],{name:"New Service",setup:"Setup steps...",connection:"Connection type",icon:"🔌",color:C.textMid}),
+      arrayEditor("SHAREPOINT FOLDERS","spFolders",data.spFolders,[{label:"Content",key:"content"},{label:"What to Find",key:"find"},{label:"Variable",key:"variable",mono:true}],{content:"New folder",find:"Where to find it",variable:"CD_NEW_VAR",color:C.accent}),
+      arrayEditor("MAKE.COM VARIABLES","makeVars",data.makeVars,[{label:"Name",key:"name",mono:true},{label:"Purpose",key:"purpose"},{label:"Example",key:"example",mono:true}],{name:"CD_NEW",purpose:"Purpose",example:"value"}),
+    ),
+    training: () => e("div",null,
+      arrayEditor("TRAINING ROWS","trainingRows",data.trainingRows,[{label:"#",key:"num"},{label:"Name",key:"name"},{label:"Type",key:"type"},{label:"Tools",key:"tools"},{label:"Trigger",key:"trigger"},{label:"Inputs",key:"inputs",multi:true},{label:"Outputs",key:"outputs",multi:true}],{num:data.trainingRows.length+1,name:"New Training",type:"Workflow",tools:"Make.com",trigger:"Trigger...",inputs:"Inputs...",outputs:"Outputs...",typeColor:C.accent}),
+    ),
+    workflows: () => e("div",null,
+      data.scenarios.map((sc,i) =>
+        e("div",{key:i,style:{...cardStyle,marginBottom:12}},
+          e("div",{style:{display:"flex",justifyContent:"space-between",marginBottom:8}},
+            e("span",{style:{fontSize:11,fontWeight:700,color:C.accent,fontFamily:mono}},sc.id),
+            e("button",{onClick:()=>removeItem("scenarios",i),style:rmBtnStyle},"×")
+          ),
+          e(EditorField,{label:"Name",value:sc.name,onChange:v=>upd(`scenarios.${i}.name`,v)}),
+          e(EditorField,{label:"Icon",value:sc.icon,onChange:v=>upd(`scenarios.${i}.icon`,v)}),
+          e(EditorField,{label:"Purpose",value:sc.purpose,onChange:v=>upd(`scenarios.${i}.purpose`,v),multi:true}),
+          e(EditorField,{label:"Trigger",value:sc.trigger,onChange:v=>upd(`scenarios.${i}.trigger`,v)}),
+          e(EditorField,{label:"Details",value:sc.details,onChange:v=>upd(`scenarios.${i}.details`,v),multi:true}),
+          e("div",{style:{fontSize:10,fontWeight:600,color:C.purple,marginBottom:4,marginTop:6}},"MODULE LIST"),
+          sc.moduleList.map((m,j) =>
+            e("div",{key:j,style:{display:"flex",gap:4,marginBottom:3}},
+              e("span",{style:{fontFamily:mono,fontSize:10,color:C.accent,padding:"6px 0",minWidth:16}},j+1),
+              e("input",{type:"text",value:m,onChange:ev=>upd(`scenarios.${i}.moduleList.${j}`,ev.target.value),style:{flex:1,padding:"5px 8px",borderRadius:5,border:"1px solid "+C.border,background:C.bg,color:C.text,fontSize:11}}),
+              e("button",{onClick:()=>removeItem(`scenarios.${i}.moduleList`,j),style:rmBtnStyle},"×")
+            )
+          ),
+          e("button",{onClick:()=>addItem(`scenarios.${i}.moduleList`,"New module"),style:{...addBtnStyle,marginTop:4}},"+ Add Module"),
+        )
+      ),
+      e("button",{onClick:()=>addItem("scenarios",{id:`CD-0${data.scenarios.length+1}`,name:"New Scenario",trigger:"Trigger...",purpose:"Purpose...",icon:"📋",modules:5,type:"hitl",claude:false,details:"Details...",frMap:[],moduleList:["Step 1"],template:null}),style:{...addBtnStyle,background:C.accentDim,border:"1px solid "+C.accent+"44"}},"+ Add Scenario"),
+    ),
+    configuration: () => e("div",null,
+      e(EditorField,{label:"System Prompt (CD_CORE_V1) — Full Text",value:data.systemPromptText,onChange:v=>upd("systemPromptText",v),multi:true}),
+      arrayEditor("SYSTEM PROMPT RULES","systemPromptRules",data.systemPromptRules,[{label:"#",key:"num"},{label:"Title",key:"title"},{label:"Description",key:"desc",multi:true}],{num:data.systemPromptRules.length+1,title:"NEW RULE",desc:"Rule description...",color:C.accent}),
+      arrayEditor("JSON SCHEMAS","jsonSchemas",data.jsonSchemas,[{label:"Name",key:"name",mono:true},{label:"Fields",key:"fields"},{label:"Used In",key:"used"},{label:"Description",key:"desc"}],{name:"NewSchema",fields:5,used:"CD-0X",desc:"Description...",arrays:[]}),
+    ),
+    control: () => e("div",null,
+      arrayEditor("ERROR HANDLING","errorHandling",data.errorHandling,[{label:"Trigger",key:"trigger"},{label:"Response",key:"response",multi:true},{label:"Severity (warning/danger)",key:"severity"}],{trigger:"New error",response:"Response...",severity:"warning"}),
+      simpleArrayEditor("GUARDRAILS","guardrails",data.guardrails),
+    ),
+    bestpractices: () => e("div",null,
+      e("div",{style:{fontSize:11,fontWeight:700,color:C.accent,marginBottom:8,textTransform:"uppercase"}},"Operational Best Practices"),
+      data.operationalBP.map((cat,ci) =>
+        e("div",{key:"op-"+ci,style:{...cardStyle,marginBottom:14}},
+          e("div",{style:{fontSize:11,fontWeight:700,color:cat.color,marginBottom:8}},cat.category),
+          cat.items.map((item,ii) =>
+            e("div",{key:ii,style:{marginBottom:8,padding:"8px 10px",borderRadius:6,background:C.surface}},
+              e(EditorField,{label:(item.type==="do"?"✓":"×")+" Label",value:item.label,onChange:v=>upd(`operationalBP.${ci}.items.${ii}.label`,v)}),
+              e(EditorField,{label:"Detail",value:item.detail,onChange:v=>upd(`operationalBP.${ci}.items.${ii}.detail`,v),multi:true}),
+            )
+          ),
+          e("button",{onClick:()=>addItem(`operationalBP.${ci}.items`,{label:"New item",detail:"Detail...",type:"do"}),style:addBtnStyle},"+ Add Item"),
+        )
+      ),
+      e("div",{style:{fontSize:11,fontWeight:700,color:C.purple,marginBottom:8,marginTop:20,textTransform:"uppercase"}},"Build Best Practices"),
+      data.buildBP.map((cat,ci) =>
+        e("div",{key:"bd-"+ci,style:{...cardStyle,marginBottom:14}},
+          e("div",{style:{fontSize:11,fontWeight:700,color:cat.color,marginBottom:8}},cat.category),
+          cat.items.map((item,ii) =>
+            e("div",{key:ii,style:{marginBottom:8,padding:"8px 10px",borderRadius:6,background:C.surface}},
+              e(EditorField,{label:(item.type==="do"?"✓":"×")+" Label",value:item.label,onChange:v=>upd(`buildBP.${ci}.items.${ii}.label`,v)}),
+              e(EditorField,{label:"Detail",value:item.detail,onChange:v=>upd(`buildBP.${ci}.items.${ii}.detail`,v),multi:true}),
+            )
+          ),
+          e("button",{onClick:()=>addItem(`buildBP.${ci}.items`,{label:"New item",detail:"Detail...",type:"do"}),style:addBtnStyle},"+ Add Item"),
+        )
+      )
+    ),
+  };
+
+  const editorTabs = [
+    {id:"overview",label:"Overview",icon:"🏠"},
+    {id:"technology",label:"Technology",icon:"⚙️"},
+    {id:"training",label:"Training",icon:"📋"},
+    {id:"workflows",label:"Workflows",icon:"📊"},
+    {id:"configuration",label:"Config",icon:"🧠"},
+    {id:"control",label:"Control",icon:"🛡️"},
+    {id:"bestpractices",label:"Best Practices",icon:"✅"},
+  ];
+
+  function editorPanel() {
+    return e("div",{style:{
+      position:"fixed",top:0,left:0,bottom:0,zIndex:100,
+      width:panelOpen?380:0,background:C.surface,borderRight:panelOpen?"1px solid "+C.border:"none",
+      overflow:"hidden",transition:"width 0.3s ease",display:"flex",flexDirection:"column",
+      boxShadow:panelOpen?"4px 0 24px rgba(0,0,0,0.08)":"none",
+    }},
+      e("div",{style:{padding:"16px",borderBottom:"1px solid "+C.border,background:C.bg,flexShrink:0}},
+        e("div",{style:{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:12}},
+          e("div",{style:{display:"flex",alignItems:"baseline",gap:3}},
+            e("span",{style:{fontSize:15,fontWeight:700,color:C.logo}},"MANAGE"),
+            e("span",{style:{fontSize:15,fontWeight:700,color:C.accent}},"AI"),
+            e("span",{style:{fontSize:10,color:C.textDim,marginLeft:8,fontFamily:mono}},"Editor")
+          ),
+          e("button",{onClick:()=>setPanelOpen(false),style:{background:"none",border:"none",color:C.textDim,cursor:"pointer",fontSize:16,lineHeight:1,padding:"2px 6px"}},"✕")
+        ),
+        e("div",{style:{display:"flex",gap:3,flexWrap:"wrap"}},
+          editorTabs.map(t => {
+            const isA = editSection===t.id;
+            return e("button",{key:t.id,onClick:()=>{setEditSection(t.id);setActiveView(t.id==="bestpractices"?"bestpractices":t.id==="training"?"training":t.id==="workflows"?"workflows":t.id==="configuration"?"configuration":t.id==="control"?"control":t.id);},
+              style:{padding:"5px 8px",borderRadius:5,border:"1px solid "+(isA?C.accent:C.border),background:isA?C.accentDim:C.bg,color:isA?C.accent:C.textDim,fontSize:10,fontWeight:500,cursor:"pointer",fontFamily:"'DM Sans', sans-serif",display:"flex",alignItems:"center",gap:4,transition:"all 0.2s"}},
+              e("span",{style:{fontSize:11}},t.icon),t.label
+            );
+          })
+        )
+      ),
+      e("div",{style:{flex:1,padding:"14px 16px",overflowY:"auto"}},
+        editorSections[editSection] ? editorSections[editSection]() : null
+      ),
+      e("div",{style:{padding:"12px 16px",borderTop:"1px solid "+C.border,background:C.bg,flexShrink:0,display:"flex",flexDirection:"column",gap:6}},
+        e("div",{style:{width:"100%",padding:"6px",borderRadius:6,border:"1px solid "+C.success+"40",background:C.success+"08",color:C.success,fontSize:10,fontWeight:500,fontFamily:"'DM Sans', sans-serif",display:"flex",alignItems:"center",justifyContent:"center",gap:6}},"⚡ Supabase Connected"),
+        e("button",{onClick:saveToCloud,style:{width:"100%",padding:"9px",borderRadius:6,border:"none",cursor:"pointer",background:saveStatus==="saved"?C.success:saveStatus==="error"?C.danger:C.accent,color:"#FFF",fontSize:11,fontWeight:600,fontFamily:"'DM Sans', sans-serif",display:"flex",alignItems:"center",justifyContent:"center",gap:6,transition:"background 0.3s"}},
+          saveStatus==="saving"?"Saving…":saveStatus==="saved"?"✓ Saved to Cloud":saveStatus==="error"?"✗ Save Failed":"☁ Save to Cloud"
+        ),
+        e("button",{onClick:()=>loadFromCloud(),style:{width:"100%",padding:"8px",borderRadius:6,border:"1px solid "+C.accent+"40",cursor:"pointer",background:loadStatus==="loaded"?C.success+"12":loadStatus==="error"?C.danger+"12":C.accent+"08",color:loadStatus==="loaded"?C.success:loadStatus==="error"?C.danger:C.accent,fontSize:10,fontWeight:600,fontFamily:"'DM Sans', sans-serif",display:"flex",alignItems:"center",justifyContent:"center",gap:6,transition:"all 0.3s"}},
+          loadStatus==="loading"?"Loading…":loadStatus==="loaded"?"✓ Loaded from Cloud":loadStatus==="error"?"✗ Load Failed":"☁ Load from Cloud"
+        ),
+        e("button",{onClick:()=>{const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=data.clientName.toLowerCase().replace(/\s+/g,"-")+"-cd-build-manual.json";a.click();},style:{width:"100%",padding:"7px",borderRadius:6,border:"1px solid "+C.border,cursor:"pointer",background:"transparent",color:C.textMid,fontSize:10,fontWeight:500,fontFamily:"'DM Sans', sans-serif"}},"↓ Export JSON"),
+        e("button",{onClick:()=>setData(getDefaultData()),style:{width:"100%",padding:"6px",borderRadius:6,border:"1px solid "+C.border,cursor:"pointer",background:"transparent",color:C.textDim,fontSize:10,fontFamily:"'DM Sans', sans-serif"}},"Reset to Default")
+      )
+    );
+  }
+
+  const views = [
+    {id:"overview",label:"Overview"},{id:"technology",label:"Technology"},
+    {id:"training",label:"Training Overview"},{id:"workflows",label:"Workflows"},
+    {id:"configuration",label:"Configuration"},{id:"control",label:"Control"},
+    {id:"bestpractices",label:"Best Practices"},
+  ];
+
+  function navBtn(v) {
+    const isA = activeView===v.id;
+    return e("button",{key:v.id,onClick:()=>setActiveView(v.id),style:{padding:"8px 13px",borderRadius:6,border:"none",cursor:"pointer",fontSize:11,fontWeight:500,fontFamily:"'DM Sans', sans-serif",letterSpacing:"0.02em",transition:"all 0.3s ease",background:isA?C.accent:"transparent",color:isA?"#FFF":C.textDim}},v.label);
+  }
+
+  // ============ VIEWS ============
+
+  function overviewView() {
+    return e("div",{style:{animation:"slideIn 0.5s ease"}},
+      e("div",{style:{marginBottom:28}},
+        e("h2",{style:{fontSize:22,fontWeight:600,margin:"0 0 6px"}},"Contract Drafting — System Overview"),
+        e("p",{style:{fontSize:13,color:C.textDim,margin:0,maxWidth:720,lineHeight:1.6}},"AI-assisted contract drafting for the buyout phase. Translates vendor quotes into Cornerstone PSA packages with risk flagging, source transparency, and human-in-the-loop at every gate. Connects directly to Cornerstone's existing SharePoint — no reorganization required.")
+      ),
+      // Impact stats
+      e("div",{style:{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(150px, 1fr))",gap:12,marginBottom:24}},
+        [{num:"20-30+",label:"Contracts per project",icon:"📄"},{num:"4-10 hrs",label:"Per contract (current)",icon:"⏱️"},{num:"~2 hrs",label:"Saved per contract",icon:"⬇️"},{num:"~900 hrs",label:"Saved per year",icon:"💰"},{num:"$0",label:"Custom code required",icon:"✅"}].map((item,i)=>
+          e("div",{key:i,style:{padding:18,borderRadius:12,background:C.surface,border:"1px solid "+C.border,textAlign:"center"}},
+            e("div",{style:{fontSize:16,marginBottom:4}},item.icon),
+            e("div",{style:{fontFamily:mono,fontSize:18,fontWeight:700,color:C.accent,marginBottom:2}},item.num),
+            e("div",{style:{fontSize:10,color:C.textDim}},item.label)
+          )
+        )
+      ),
+      // Flow
+      e("div",{style:{padding:24,borderRadius:12,background:C.surface,border:"1px solid "+C.border,marginBottom:20}},
+        e("div",{style:{fontSize:12,fontWeight:600,color:C.accent,letterSpacing:"0.04em",marginBottom:18}},"CONTRACT DRAFTING FLOW"),
+        e("div",{style:{display:"flex",gap:8,flexWrap:"wrap",justifyContent:"center",alignItems:"center"}},
+          [{icon:"📄",label:"Vendor Quote",sub:"PDF / DOCX",clr:C.border},"→",{icon:"📥",label:"CD-01: Intake",sub:"Extract + Risk Flag",clr:C.accent},"→",{icon:"✅",label:"PM Review",sub:"HITL Gate",clr:C.warning},"→",{icon:"📝",label:"CD-02: Draft",sub:"Scope + Citations",clr:C.purple},"→",{icon:"✅",label:"PM Review",sub:"HITL Gate",clr:C.warning},"→",{icon:"📦",label:"CD-03: Package",sub:"PSA + Exhibits → PDF",clr:C.success},"→",{icon:"📨",label:"DocuSign",sub:"Manual Upload",clr:C.textDim}].map((item,i)=>
+            typeof item==="string" ? e("span",{key:i,style:{color:C.textDim,fontSize:14,flexShrink:0}},item)
+            : e("div",{key:i,style:{padding:"10px 14px",borderRadius:10,background:C.bg,border:"2px solid "+item.clr,textAlign:"center",minWidth:88}},
+                e("div",{style:{fontSize:18,marginBottom:3}},item.icon),
+                e("div",{style:{fontSize:10,fontWeight:600,fontFamily:mono,color:item.clr===C.border?C.textMid:item.clr}},item.label),
+                e("div",{style:{fontSize:8,color:C.textDim,marginTop:1}},item.sub))
+          )
+        )
+      ),
+      // Scope grid
+      e("div",{style:{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(300px, 1fr))",gap:16,marginBottom:20}},
+        e("div",{style:{padding:20,borderRadius:12,background:C.success+"06",border:"1px solid "+C.success+"20"}},
+          e("div",{style:{fontSize:11,fontWeight:600,color:C.success,letterSpacing:"0.06em",marginBottom:12,textTransform:"uppercase"}},"In Scope"),
+          e("div",{style:{display:"flex",flexDirection:"column",gap:8}},data.scopeIn.map((item,i)=>e("div",{key:i,style:{display:"flex",alignItems:"flex-start",gap:8,fontSize:11,color:C.textMid,lineHeight:1.5}},e("span",{style:{color:C.success,flexShrink:0,fontWeight:700,marginTop:1}},"✓"),item)))
+        ),
+        e("div",{style:{padding:20,borderRadius:12,background:C.danger+"06",border:"1px solid "+C.danger+"20"}},
+          e("div",{style:{fontSize:11,fontWeight:600,color:C.danger,letterSpacing:"0.06em",marginBottom:12,textTransform:"uppercase"}},"Out of Scope (Phase 1)"),
+          e("div",{style:{display:"flex",flexDirection:"column",gap:8}},data.scopeOut.map((item,i)=>e("div",{key:i,style:{display:"flex",alignItems:"flex-start",gap:8,fontSize:11,color:C.textMid,lineHeight:1.5}},e("span",{style:{color:C.danger,flexShrink:0,fontWeight:700,marginTop:1}},"×"),item)))
+        )
+      ),
+      // Callout
+      e("div",{style:{padding:"16px 20px",borderRadius:10,background:C.teal+"08",border:"1px solid "+C.teal+"22",display:"flex",alignItems:"flex-start",gap:12}},
+        e("span",{style:{fontSize:18,flexShrink:0}},"📂"),
+        e("div",null,e("div",{style:{fontSize:12,fontWeight:600,color:C.teal,marginBottom:3}},data.calloutTitle),e("div",{style:{fontSize:11,color:C.textMid,lineHeight:1.6}},data.calloutBody))
+      )
+    );
+  }
+
+  function technologyView() {
+    return e("div",{style:{animation:"slideIn 0.5s ease"}},
+      e("div",{style:{marginBottom:28}},
+        e("h2",{style:{fontSize:22,fontWeight:600,margin:"0 0 6px"}},"Tools, Accounts & Access"),
+        e("p",{style:{fontSize:13,color:C.textDim,margin:0,maxWidth:720,lineHeight:1.6}},"All required platforms, connections, and access levels. No custom code required — all connections use Make.com built-in apps or HTTP modules.")
+      ),
+      e("div",{style:{padding:22,borderRadius:12,background:C.surface,border:"1px solid "+C.border,marginBottom:20}},
+        e("div",{style:{fontSize:12,fontWeight:600,color:C.accent,letterSpacing:"0.04em",marginBottom:14}},"TOOLS, ACCOUNTS & ACCESS"),
+        e("div",{style:{overflowX:"auto"}},
+          e("table",{style:{width:"100%",borderCollapse:"collapse",fontSize:11}},
+            e("thead",null,e("tr",{style:{background:C.surface2}},
+              ["Tool / Service","Setup Steps","Make.com Connection"].map((h,i)=>e("th",{key:i,style:{padding:"10px 12px",textAlign:"left",fontSize:10,fontWeight:600,color:C.textDim,letterSpacing:"0.04em",borderBottom:"1px solid "+C.border}},h))
+            )),
+            e("tbody",null,data.accounts.map((row,ri)=>
+              e("tr",{key:ri,style:{borderBottom:"1px solid "+C.border,background:ri%2===0?C.bg:C.surface}},
+                e("td",{style:{padding:"10px 12px",verticalAlign:"top"}},e("div",{style:{display:"flex",alignItems:"center",gap:8}},e("span",{style:{fontSize:16}},row.icon),e("span",{style:{fontWeight:600}},row.name))),
+                e("td",{style:{padding:"10px 12px",verticalAlign:"top",maxWidth:240}},e("span",{style:{color:C.textMid,lineHeight:1.5,fontSize:11}},row.setup)),
+                e("td",{style:{padding:"10px 12px",verticalAlign:"top"}},e("span",{style:{fontFamily:mono,color:row.color||C.accent,fontSize:10}},row.connection))
+              )
+            ))
+          )
+        )
+      ),
+      e("div",{style:{padding:22,borderRadius:12,background:C.surface,border:"1px solid "+C.border,marginBottom:20}},
+        e("div",{style:{fontSize:12,fontWeight:600,color:C.teal,letterSpacing:"0.04em",marginBottom:14}},"SHAREPOINT FOLDER MAPPING (EXISTING LOCATIONS)"),
+        e("div",{style:{display:"flex",flexDirection:"column",gap:8}},
+          data.spFolders.map(item=>e("div",{key:item.content,style:{display:"flex",alignItems:"center",gap:12,padding:"12px 16px",borderRadius:8,background:C.bg,border:"1px solid "+C.border}},
+            e("div",{style:{width:4,height:32,borderRadius:2,background:item.color,flexShrink:0}}),
+            e("div",{style:{flex:1}},e("div",{style:{fontSize:12,fontWeight:600,marginBottom:2}},item.content),e("div",{style:{fontSize:10,color:C.textDim}},item.find)),
+            e("div",{style:{fontFamily:mono,fontSize:10,color:item.color,padding:"3px 8px",borderRadius:4,background:item.color+"0A",border:"1px solid "+item.color+"15",flexShrink:0}},item.variable)
+          ))
+        )
+      ),
+      e("div",{style:{padding:22,borderRadius:12,background:C.surface,border:"1px solid "+C.border}},
+        e("div",{style:{fontSize:12,fontWeight:600,color:C.textDim,letterSpacing:"0.04em",marginBottom:14}},"FOLDERS THE SYSTEM CREATES (PER PROJECT)"),
+        e("div",{style:{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(240px, 1fr))",gap:8}},
+          [{folder:"/00_Admin/",purpose:"Status files, error logs",icon:"⚙️"},{folder:"/02_Intake_Records/",purpose:"Structured intake JSONs",icon:"📊"},{folder:"/03_Drafts/",purpose:"Draft PSA DOCX files for PM review",icon:"📝"},{folder:"/04_Final_Packages/",purpose:"Approved PSA + exhibit PDF bundles",icon:"📦"},{folder:"/05_PM_Review/",purpose:"PM Review Notes, risk flags, approval triggers",icon:"👤"}].map((item,i)=>
+            e("div",{key:i,style:{display:"flex",alignItems:"center",gap:10,padding:"10px 14px",borderRadius:8,background:C.bg,border:"1px solid "+C.border}},
+              e("span",{style:{fontSize:14}},item.icon),
+              e("div",null,e("div",{style:{fontSize:11,fontWeight:600,fontFamily:mono}},item.folder),e("div",{style:{fontSize:10,color:C.textDim}},item.purpose))
+            )
+          )
+        )
+      )
+    );
+  }
+
+  function trainingView() {
+    const typeColors = {Workflow:C.accent,Knowledge:C.purple,Instructions:C.teal};
+    return e("div",{style:{animation:"slideIn 0.5s ease"}},
+      e("div",{style:{marginBottom:28}},
+        e("h2",{style:{fontSize:22,fontWeight:600,margin:"0 0 6px"}},"Training Overview"),
+        e("p",{style:{fontSize:13,color:C.textDim,margin:0,maxWidth:720,lineHeight:1.6}},"Complete training matrix. Each row defines what triggers the training, what goes in, and what comes out.")
+      ),
+      e("div",{style:{display:"flex",gap:12,marginBottom:20,flexWrap:"wrap"}},
+        Object.entries(typeColors).map(([type,color])=>e("div",{key:type,style:{display:"flex",alignItems:"center",gap:6,padding:"5px 12px",borderRadius:6,background:color+"0D",border:"1px solid "+color+"30"}},e("div",{style:{width:8,height:8,borderRadius:"50%",background:color}}),e("span",{style:{fontSize:11,fontWeight:600,color:color}},type)))
+      ),
+      e("div",{style:{borderRadius:12,border:"1px solid "+C.border,overflow:"hidden"}},
+        e("div",{style:{overflowX:"auto"}},
+          e("table",{style:{width:"100%",borderCollapse:"collapse",fontSize:11}},
+            e("thead",null,e("tr",{style:{background:"linear-gradient(135deg,"+C.surface+","+C.surface2+")"}},
+              ["#","Training Name","Type","Tools Required","Trigger","Inputs","Outputs"].map((h,i)=>e("th",{key:i,style:{padding:"12px 14px",textAlign:"left",fontSize:10,fontWeight:700,color:C.textDim,letterSpacing:"0.06em",borderBottom:"2px solid "+C.border,whiteSpace:"nowrap"}},h))
+            )),
+            e("tbody",null,data.trainingRows.map((row,ri)=>{
+              const tc=typeColors[row.type]||C.accent;
+              return e("tr",{key:ri,style:{borderBottom:"1px solid "+C.border,background:ri%2===0?C.bg:C.surface}},
+                e("td",{style:{padding:"12px 14px",verticalAlign:"top"}},e("div",{style:{width:24,height:24,borderRadius:6,background:tc+"12",border:"1px solid "+tc+"30",display:"flex",alignItems:"center",justifyContent:"center",fontFamily:mono,fontSize:11,fontWeight:700,color:tc}},row.num)),
+                e("td",{style:{padding:"12px 14px",verticalAlign:"top",minWidth:160}},e("span",{style:{fontSize:12,fontWeight:600}},row.name)),
+                e("td",{style:{padding:"12px 14px",verticalAlign:"top",whiteSpace:"nowrap"}},e("span",{style:{padding:"3px 8px",borderRadius:4,background:tc+"12",color:tc,fontSize:10,fontWeight:600,border:"1px solid "+tc+"25"}},row.type)),
+                e("td",{style:{padding:"12px 14px",verticalAlign:"top",minWidth:160}},e("div",{style:{display:"flex",flexDirection:"column",gap:3}},row.tools.split(", ").map((t,ti)=>e("span",{key:ti,style:{fontSize:10,fontFamily:mono,color:C.textMid}},t)))),
+                e("td",{style:{padding:"12px 14px",verticalAlign:"top",minWidth:180}},e("div",{style:{padding:"5px 9px",borderRadius:5,background:C.warning+"08",border:"1px solid "+C.warning+"20",fontSize:10,color:C.textMid,lineHeight:1.5,fontFamily:mono}},row.trigger)),
+                e("td",{style:{padding:"12px 14px",verticalAlign:"top",minWidth:200,maxWidth:260}},e("div",{style:{fontSize:11,color:C.textMid,lineHeight:1.6}},row.inputs)),
+                e("td",{style:{padding:"12px 14px",verticalAlign:"top",minWidth:200,maxWidth:260}},e("div",{style:{fontSize:11,color:C.text,lineHeight:1.6}},row.outputs))
+              );
+            }))
+          )
+        )
+      )
+    );
+  }
+
+  function workflowsView() {
+    return e("div",{style:{animation:"slideIn 0.5s ease"}},
+      e("div",{style:{marginBottom:28}},
+        e("h2",{style:{fontSize:22,fontWeight:600,margin:"0 0 6px"}},"Workflow Pipeline"),
+        e("p",{style:{fontSize:13,color:C.textDim,margin:0,maxWidth:720}},"Three Make.com scenarios: intake → drafting → packaging. Every scenario has a human-in-the-loop gate. PM retains final authority. No custom code.")
+      ),
+      e("div",{style:{display:"flex",flexDirection:"column",gap:10}},
+        data.scenarios.map((sc,i)=>{
+          const isActive=animPhase===i; const isExpanded=expandedScenario===sc.id;
+          return e("div",{key:sc.id},
+            e("div",{onClick:()=>setExpandedScenario(isExpanded?null:sc.id),style:{padding:"16px 20px",borderRadius:12,cursor:"pointer",background:isActive?C.accentDim:C.surface,border:"1px solid "+(isActive?C.accent:C.border),transition:"all 0.4s ease",position:"relative",overflow:"hidden",animation:isActive?"pulseGlow 2.5s infinite":"none"}},
+              isActive?e("div",{style:{position:"absolute",top:0,left:0,right:0,height:2,background:"linear-gradient(90deg,transparent,"+C.accent+",transparent)",backgroundSize:"200% 100%",animation:"dataFlow 1.5s linear infinite"}}):null,
+              e("div",{style:{display:"flex",alignItems:"center",gap:12}},
+                e("div",{style:{width:44,height:44,borderRadius:10,background:isActive?C.accent+"18":C.surface2,display:"flex",alignItems:"center",justifyContent:"center",fontSize:20,flexShrink:0,border:"1px solid "+(isActive?C.accent+"33":C.border)}},sc.icon),
+                e("div",{style:{flex:1}},
+                  e("div",{style:{display:"flex",alignItems:"center",gap:5,flexWrap:"wrap",marginBottom:3}},
+                    e("span",{style:{fontFamily:mono,fontSize:10,color:C.accent,background:C.accentDim,padding:"2px 6px",borderRadius:4,fontWeight:600}},sc.id),
+                    e("span",{style:{fontSize:13,fontWeight:600}},sc.name),
+                    sc.type==="hitl"?e("span",{style:{fontSize:9,padding:"2px 6px",borderRadius:4,background:C.warning+"15",color:C.warning,fontWeight:600}},"HITL GATE"):null,
+                    sc.claude?e("span",{style:{fontSize:9,padding:"2px 6px",borderRadius:4,background:C.purple+"12",color:C.purple,fontWeight:600}},"CLAUDE AI"):null,
+                    sc.template?e("span",{style:{fontSize:9,padding:"2px 6px",borderRadius:4,background:C.success+"12",color:C.success,fontWeight:600}},"📄 TEMPLATE"):null
+                  ),
+                  e("div",{style:{fontSize:11,color:C.textDim,lineHeight:1.4}},sc.purpose)
+                ),
+                e("div",{style:{textAlign:"right",flexShrink:0}},e("div",{style:{fontFamily:mono,fontSize:16,fontWeight:600,color:C.accent}},sc.modules),e("div",{style:{fontSize:9,color:C.textDim,letterSpacing:"0.04em"}},"MODULES")),
+                e("div",{style:{width:8,height:8,borderRadius:"50%",flexShrink:0,background:isActive?C.success:C.border,animation:isActive?"pulseDot 1.5s infinite":"none"}}),
+                e("div",{style:{fontSize:11,color:C.textDim,marginLeft:4}},isExpanded?"▲":"▼")
+              )
+            ),
+            isExpanded?e("div",{style:{margin:"6px 0 6px 0",padding:18,borderRadius:10,background:C.surface,border:"1px solid "+C.border,animation:"slideIn 0.3s ease"}},
+              e("div",{style:{fontSize:12,color:C.textMid,lineHeight:1.6,marginBottom:14}},sc.details),
+              e("div",{style:{display:"flex",gap:16,flexWrap:"wrap",marginBottom:14}},
+                e("div",null,e("div",{style:{fontSize:10,fontWeight:600,color:C.textDim,letterSpacing:"0.04em",marginBottom:4}},"TRIGGER"),e("div",{style:{fontSize:11,fontFamily:mono,padding:"4px 8px",background:C.surface2,borderRadius:4,border:"1px solid "+C.border}},sc.trigger)),
+                sc.frMap&&sc.frMap.length>0?e("div",null,e("div",{style:{fontSize:10,fontWeight:600,color:C.textDim,letterSpacing:"0.04em",marginBottom:4}},"MAPS TO"),e("div",{style:{display:"flex",gap:4,flexWrap:"wrap"}},sc.frMap.map(fr=>e("span",{key:fr,style:{fontSize:10,padding:"3px 7px",borderRadius:4,background:C.accentDim,color:C.accent,fontWeight:500}},fr)))):null
+              ),
+              e("div",{style:{fontSize:10,fontWeight:600,color:C.textDim,letterSpacing:"0.04em",marginBottom:6}},"MODULE SEQUENCE"),
+              e("div",{style:{display:"flex",flexDirection:"column",gap:4,marginBottom:sc.template?16:0}},
+                sc.moduleList.map((m,j)=>e("div",{key:j,style:{display:"flex",alignItems:"center",gap:8}},e("span",{style:{fontFamily:mono,fontSize:9,color:C.accent,fontWeight:600,minWidth:16}},j+1),e("span",{style:{fontSize:10,padding:"4px 10px",borderRadius:4,background:C.bg,border:"1px solid "+C.border,color:C.textMid}},m)))
+              ),
+              sc.template?e("div",{style:{padding:"14px 18px",borderRadius:8,background:C.success+"06",border:"1px solid "+C.success+"20"}},
+                e("div",{style:{display:"flex",alignItems:"center",gap:8,marginBottom:10}},e("span",{style:{fontSize:16}},"📄"),e("div",null,e("div",{style:{fontSize:12,fontWeight:600,color:C.success}},sc.template.name),e("div",{style:{fontSize:11,color:C.textMid}},sc.template.purpose))),
+                e("div",{style:{fontSize:10,fontWeight:600,color:C.textDim,letterSpacing:"0.04em",marginBottom:6}},"MERGE TAGS"),
+                e("div",{style:{display:"flex",gap:5,flexWrap:"wrap"}},sc.template.mergeTags.map(tag=>e("span",{key:tag,style:{fontFamily:mono,fontSize:10,padding:"3px 8px",borderRadius:4,background:C.purple+"0A",color:C.purple,border:"1px solid "+C.purple+"15"}},`{{${tag}}}`)))
+              ):null
+            ):null,
+            i<data.scenarios.length-1?e("div",{style:{display:"flex",alignItems:"center",padding:"4px 0 4px 28px",gap:10}},
+              e("div",{style:{width:20,height:1,background:"repeating-linear-gradient(90deg,"+C.warning+" 0px,"+C.warning+" 4px,transparent 4px,transparent 8px)"}}),
+              e("div",{style:{display:"flex",alignItems:"center",gap:6,padding:"5px 12px",borderRadius:16,background:C.warning+"0A",border:"1px dashed "+C.warning+"44"}},
+                e("span",{style:{fontSize:11}},"✅"),
+                e("span",{style:{fontSize:10,fontWeight:500,color:C.warning}},i===0?"PM Reviews Intake + Risk Flags":"PM Approves Draft PSA")
+              )
+            ):null
+          );
+        })
+      ),
+      // Output chain
+      e("div",{style:{marginTop:24,padding:20,borderRadius:12,background:C.surface,border:"1px solid "+C.border}},
+        e("div",{style:{fontSize:12,fontWeight:600,color:C.accent,letterSpacing:"0.04em",marginBottom:14}},"OUTPUT CHAIN"),
+        e("div",{style:{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(200px, 1fr))",gap:10}},
+          [{scenario:"CD-01",outputs:["Intake Record (JSON)","PM Review Notes","Risk Flags"],color:C.accent},{scenario:"CD-02",outputs:["Draft PSA (DOCX)","Source Citations","Alternative Options","PM Decision Points"],color:C.purple},{scenario:"CD-03",outputs:["Clean PSA (PDF)","Exhibit Bundle (PDFs)","Combined Final Package"],color:C.success}].map(chain=>
+            e("div",{key:chain.scenario,style:{padding:14,borderRadius:8,background:C.bg,border:"1px solid "+C.border}},
+              e("div",{style:{fontFamily:mono,fontSize:11,fontWeight:600,color:chain.color,marginBottom:8}},chain.scenario),
+              chain.outputs.map((o,j)=>e("div",{key:j,style:{display:"flex",alignItems:"center",gap:6,fontSize:11,color:C.textMid,marginBottom:3}},e("div",{style:{width:4,height:4,borderRadius:"50%",background:chain.color,flexShrink:0}}),o))
+            )
+          )
+        )
+      )
+    );
+  }
+
+  function configurationView() {
+    return e("div",{style:{animation:"slideIn 0.5s ease"}},
+      e("div",{style:{marginBottom:28}},
+        e("h2",{style:{fontSize:22,fontWeight:600,margin:"0 0 6px"}},"Configuration"),
+        e("p",{style:{fontSize:13,color:C.textDim,margin:0,maxWidth:720}},"Everything Claude. Model selection, HTTP call settings, system prompt rules, the full prompt text, conditional logic per workflow, and all JSON schemas.")
+      ),
+      e("div",{style:{padding:20,borderRadius:12,background:C.surface,border:"1px solid "+C.border,marginBottom:16}},
+        e("div",{style:{fontSize:12,fontWeight:600,color:C.accent,letterSpacing:"0.04em",marginBottom:14}},"MODEL SELECTION & HTTP SETTINGS"),
+        e("div",{style:{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(200px, 1fr))",gap:10,marginBottom:14}},
+          [{label:"Model",value:"claude-sonnet-4-5-20250929"},{label:"Variable",value:"{{CD_CLAUDE_MODEL}}"},{label:"Method",value:"POST"},{label:"URL",value:"api.anthropic.com/v1/messages"},{label:"anthropic-version",value:"2023-06-01"},{label:"content-type",value:"application/json"}].map(item=>
+            e("div",{key:item.label,style:{padding:"10px 14px",borderRadius:8,background:C.bg,border:"1px solid "+C.border}},
+              e("div",{style:{fontSize:10,color:C.textDim,fontWeight:500,letterSpacing:"0.04em",marginBottom:3}},item.label),
+              e("div",{style:{fontSize:12,fontFamily:mono,fontWeight:500}},item.value)
+            )
+          )
+        ),
+        e("div",{style:{padding:"10px 14px",borderRadius:8,background:C.warning+"08",border:"1px solid "+C.warning+"20",fontSize:11,color:C.textMid}},"💡 Store model string as Make.com variable CD_CLAUDE_MODEL. Update the model across all 3 scenarios from one place. Never hardcode the model string inside HTTP module bodies.")
+      ),
+      e("div",{style:{padding:20,borderRadius:12,background:C.surface,border:"1px solid "+C.border,marginBottom:16}},
+        e("div",{style:{fontSize:12,fontWeight:600,color:C.accent,letterSpacing:"0.04em",marginBottom:14}},"MAX_TOKENS PER CALL TYPE"),
+        e("div",{style:{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(180px, 1fr))",gap:8}},
+          [{workflow:"CD-01: Intake Extraction",tokens:"4000",reason:"Full quote PDF + multi-array risk schema output"},{workflow:"CD-02: Draft Generation",tokens:"4000",reason:"Full PSA scope write-up + alternatives + citations"}].map(item=>
+            e("div",{key:item.workflow,style:{padding:"12px 14px",borderRadius:8,background:C.bg,border:"1px solid "+C.border}},
+              e("div",{style:{fontFamily:mono,fontSize:11,fontWeight:600,color:C.purple,marginBottom:4}},item.tokens+" tokens"),
+              e("div",{style:{fontSize:11,fontWeight:600,marginBottom:3}},item.workflow),
+              e("div",{style:{fontSize:10,color:C.textDim}},item.reason)
+            )
+          )
+        )
+      ),
+      e("div",{style:{fontSize:12,fontWeight:600,color:C.textDim,letterSpacing:"0.06em",marginBottom:12,textTransform:"uppercase"}},"System Prompt: CD_CORE_V1"),
+      e("div",{style:{display:"flex",flexDirection:"column",gap:8,marginBottom:16}},
+        data.systemPromptRules.map((rule,i)=>
+          e("div",{key:i,style:{display:"flex",alignItems:"flex-start",gap:14,padding:"14px 18px",borderRadius:10,background:C.surface,border:"1px solid "+C.border}},
+            e("div",{style:{width:28,height:28,borderRadius:7,flexShrink:0,background:rule.color+"12",border:"1px solid "+rule.color+"25",display:"flex",alignItems:"center",justifyContent:"center",fontFamily:mono,fontSize:11,fontWeight:700,color:rule.color}},rule.num),
+            e("div",null,e("div",{style:{fontSize:12,fontWeight:600,marginBottom:2}},rule.title),e("div",{style:{fontSize:11,color:C.textMid,lineHeight:1.5}},rule.desc))
+          )
+        )
+      ),
+      // Prompt dropdown
+      e("div",{style:{borderRadius:10,border:"1px solid "+C.purple+"40",overflow:"hidden",marginBottom:20}},
+        e("div",{onClick:()=>setPromptOpen(o=>!o),style:{padding:"14px 18px",cursor:"pointer",display:"flex",alignItems:"center",gap:12,background:promptOpen?C.purple+"08":C.surface,borderBottom:promptOpen?"1px solid "+C.purple+"25":"none",transition:"background 0.2s"}},
+          e("div",{style:{width:32,height:32,borderRadius:8,background:C.purple+"14",border:"1px solid "+C.purple+"30",display:"flex",alignItems:"center",justifyContent:"center",fontSize:15,flexShrink:0}},"💬"),
+          e("div",{style:{flex:1}},
+            e("div",{style:{fontSize:13,fontWeight:600,color:promptOpen?C.purple:C.text}},"CD_CORE_V1 — Full System Prompt"),
+            e("div",{style:{fontSize:11,color:C.textDim,marginTop:2}},"The exact prompt text used as the system message in every Claude call (CD-01, CD-02)")
+          ),
+          e("div",{style:{display:"flex",alignItems:"center",gap:8}},
+            e("span",{style:{fontSize:10,padding:"2px 8px",borderRadius:4,background:C.teal+"12",color:C.teal,fontWeight:600,border:"1px solid "+C.teal+"25"}},"8 RULES"),
+            e("div",{style:{fontSize:14,color:promptOpen?C.purple:C.textDim,transition:"transform 0.2s",transform:promptOpen?"rotate(180deg)":"rotate(0deg)"}},"▼")
+          )
+        ),
+        promptOpen?e("div",{style:{background:C.bg,animation:"slideIn 0.25s ease"}},
+          e("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"10px 18px",background:C.surface2,borderBottom:"1px solid "+C.border}},
+            e("span",{style:{fontSize:10,fontFamily:mono,color:C.textDim}},"system · CD_CORE_V1 · applied as system message in all Claude HTTP module calls"),
+            e("button",{onClick:()=>{navigator.clipboard.writeText(data.systemPromptText).then(()=>{setPromptCopied(true);setTimeout(()=>setPromptCopied(false),2000);});},style:{fontSize:11,padding:"5px 12px",borderRadius:6,cursor:"pointer",fontFamily:"'DM Sans', sans-serif",fontWeight:600,transition:"all 0.2s",border:"1px solid "+(promptCopied?C.success+"60":C.border),background:promptCopied?C.success+"10":C.bg,color:promptCopied?C.success:C.textMid}},promptCopied?"✓ Copied!":"📋 Copy Prompt")
+          ),
+          e("div",{style:{padding:"18px 22px"}},
+            data.systemPromptText.split("\n\n").map((block,bi)=>{
+              const isRule=/^\d\./.test(block.trim());
+              const ruleColors=[C.danger,C.warning,C.danger,C.accent,C.success,C.purple,C.teal,C.textMid];
+              if(isRule){
+                const ruleNum=parseInt(block.trim()[0])-1;
+                const color=ruleColors[ruleNum]||C.accent;
+                const colonIdx=block.indexOf(":");
+                const titleText=block.substring(0,colonIdx).trim();
+                const bodyText=block.substring(colonIdx+1).trim();
+                return e("div",{key:bi,style:{display:"flex",gap:14,padding:"12px 16px",borderRadius:8,marginBottom:8,background:color+"05",border:"1px solid "+color+"20"}},
+                  e("div",{style:{width:26,height:26,borderRadius:6,flexShrink:0,background:color+"14",border:"1px solid "+color+"30",display:"flex",alignItems:"center",justifyContent:"center",fontFamily:mono,fontSize:11,fontWeight:700,color:color}},ruleNum+1),
+                  e("div",null,
+                    e("div",{style:{fontSize:12,fontWeight:700,color:color,marginBottom:3,letterSpacing:"0.02em"}},titleText.replace(/^\d\.\s*/,"")),
+                    e("div",{style:{fontSize:12,color:C.textMid,lineHeight:1.6,fontFamily:mono,whiteSpace:"pre-wrap"}},bodyText)
+                  )
+                );
+              }
+              return e("div",{key:bi,style:{padding:"10px 14px",borderRadius:8,background:C.surface,border:"1px solid "+C.border,marginBottom:12,fontSize:12,color:C.text,fontFamily:mono,lineHeight:1.6,fontStyle:"italic"}},block);
+            })
+          ),
+          e("div",{style:{margin:"0 18px 18px",padding:"10px 14px",borderRadius:8,background:C.warning+"08",border:"1px solid "+C.warning+"22",fontSize:11,color:C.textMid,lineHeight:1.5}},
+            e("span",{style:{fontWeight:600,color:C.warning}},"⚠️ Usage: "),
+            `Paste this verbatim as the "system" field in every HTTP module body. Store as a Make.com team variable `,
+            e("span",{style:{fontFamily:mono,fontSize:10,color:C.purple}},"CD_CORE_V1"),
+            " and reference with ",
+            e("span",{style:{fontFamily:mono,fontSize:10,color:C.purple}},"{{CD_CORE_V1}}"),
+            " to keep it consistent across all scenarios."
+          )
+        ):null
+      ),
+      // JSON Schemas
+      e("div",{style:{padding:20,borderRadius:12,background:C.surface,border:"1px solid "+C.border}},
+        e("div",{style:{fontSize:12,fontWeight:600,color:C.accent,letterSpacing:"0.04em",marginBottom:14}},"JSON SCHEMAS (STRUCTURED OUTPUTS)"),
+        e("div",{style:{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(260px, 1fr))",gap:10}},
+          data.jsonSchemas.map(schema=>
+            e("div",{key:schema.name,style:{padding:16,borderRadius:8,background:C.bg,border:"1px solid "+C.border}},
+              e("div",{style:{fontFamily:mono,fontSize:13,fontWeight:600,color:C.purple,marginBottom:4}},schema.name),
+              e("div",{style:{fontSize:11,color:C.textMid,marginBottom:10}},schema.desc),
+              e("div",{style:{display:"flex",gap:6,marginBottom:8,flexWrap:"wrap"}},
+                e("span",{style:{fontSize:10,padding:"2px 6px",borderRadius:3,background:C.surface2,color:C.textDim,fontFamily:mono}},schema.fields+" fields"),
+                e("span",{style:{fontSize:10,padding:"2px 6px",borderRadius:3,background:C.accentDim,color:C.accent,fontFamily:mono}},"Used in "+schema.used)
+              ),
+              schema.arrays&&e("div",{style:{display:"flex",gap:4,flexWrap:"wrap"}},schema.arrays.map(a=>e("span",{key:a,style:{fontSize:9,padding:"2px 6px",borderRadius:3,background:C.purple+"0A",color:C.purple,fontFamily:mono}},a+"[]")))
+            )
+          )
+        )
+      )
+    );
+  }
+
+  function controlView() {
+    return e("div",{style:{animation:"slideIn 0.5s ease"}},
+      e("div",{style:{marginBottom:28}},
+        e("h2",{style:{fontSize:22,fontWeight:600,margin:"0 0 6px"}},"Control"),
+        e("p",{style:{fontSize:13,color:C.textDim,margin:0,maxWidth:720}},"Error handling, logging, status tracking, permissions, and system guardrails.")
+      ),
+      e("div",{style:{padding:20,borderRadius:12,background:C.surface,border:"1px solid "+C.border,marginBottom:16}},
+        e("div",{style:{fontSize:12,fontWeight:600,color:C.accent,letterSpacing:"0.04em",marginBottom:14}},"STATUS FILE PER VENDOR/SCENARIO"),
+        e("div",{style:{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(180px, 1fr))",gap:6}},
+          ["CD01","CD02","CD03"].map(sc=>e("div",{key:sc,style:{display:"flex",alignItems:"center",gap:8,padding:"8px 12px",borderRadius:6,background:C.bg,border:"1px solid "+C.border}},e("div",{style:{width:6,height:6,borderRadius:"50%",background:C.success,flexShrink:0}}),e("span",{style:{fontFamily:mono,fontSize:11,color:C.textMid}},sc+"_{{vendor}}_status.json")))
+        ),
+        e("div",{style:{marginTop:10,fontSize:11,color:C.textDim,fontFamily:mono,padding:"8px 12px",background:C.surface2,borderRadius:6}},'{"last_run_at":"<timestamp>","status":"success","last_error":null}')
+      ),
+      e("div",{style:{padding:20,borderRadius:12,background:C.surface,border:"1px solid "+C.border,marginBottom:16}},
+        e("div",{style:{fontSize:12,fontWeight:600,color:C.orange,letterSpacing:"0.04em",marginBottom:14}},"ERROR HANDLING MATRIX"),
+        e("div",{style:{display:"flex",flexDirection:"column",gap:8}},
+          data.errorHandling.map((err,i)=>e("div",{key:i,style:{padding:"14px 16px",borderRadius:8,background:C.bg,border:"1px solid "+(err.severity==="danger"?C.danger+"30":C.warning+"30")}},
+            e("div",{style:{display:"flex",alignItems:"center",gap:8,marginBottom:6}},
+              e("div",{style:{width:8,height:8,borderRadius:"50%",background:err.severity==="danger"?C.danger:C.warning,flexShrink:0}}),
+              e("span",{style:{fontSize:12,fontWeight:600}},err.trigger),
+              e("span",{style:{fontSize:9,padding:"2px 6px",borderRadius:4,background:err.severity==="danger"?C.danger+"12":C.warning+"12",color:err.severity==="danger"?C.danger:C.warning,fontWeight:600,marginLeft:"auto"}},err.severity.toUpperCase())
+            ),
+            e("div",{style:{fontSize:11,color:C.textMid,lineHeight:1.5,paddingLeft:16}},err.response)
+          ))
+        )
+      ),
+      e("div",{style:{padding:20,borderRadius:12,background:C.danger+"06",border:"1px solid "+C.danger+"20",marginBottom:16}},
+        e("div",{style:{fontSize:12,fontWeight:600,color:C.danger,letterSpacing:"0.04em",marginBottom:12}},"SYSTEM GUARDRAILS (NON-NEGOTIABLE)"),
+        e("div",{style:{display:"flex",flexDirection:"column",gap:8}},
+          data.guardrails.map((g,i)=>e("div",{key:i,style:{display:"flex",alignItems:"flex-start",gap:8,fontSize:12,color:C.textMid,lineHeight:1.5}},e("span",{style:{color:C.danger,flexShrink:0,fontWeight:700}},"×"),g))
+        )
+      ),
+      e("div",{style:{padding:20,borderRadius:12,background:C.surface,border:"1px solid "+C.border}},
+        e("div",{style:{fontSize:12,fontWeight:600,color:C.accent,letterSpacing:"0.04em",marginBottom:14}},"PERMISSIONS & ACCESS CONTROL"),
+        e("div",{style:{display:"flex",flexDirection:"column",gap:8}},
+          [{area:"SharePoint Document Libraries",level:"Read / Write",scope:"Service account must have access to project folders, template folders, past agreements, and prime requirements. May need per-project grants.",icon:"📂",color:C.teal},{area:"Anthropic API",level:"API Key (secrets)",scope:"Store as CD_ANTHROPIC_KEY in Make.com team variables. Rotate key if team membership changes.",icon:"🧠",color:C.purple},{area:"Make.com Team Workspace",level:"Admin (build) / Operator (run)",scope:"Scenario builders need admin access. Daily operators only need run permissions.",icon:"⚙️",color:C.accent},{area:"CloudConvert",level:"API Key",scope:"Store as Make.com variable. Free tier: 25 conversions/day. Monitor for volume spikes during peak buyout.",icon:"🔄",color:C.orange},{area:"Microsoft Teams Channel",level:"Post permissions",scope:"Bot/service account must have permission to post to the Contract Drafting channel.",icon:"💬",color:C.purple}].map((perm,i)=>
+            e("div",{key:i,style:{display:"flex",alignItems:"center",gap:12,padding:"12px 16px",borderRadius:8,background:C.bg,border:"1px solid "+C.border}},
+              e("div",{style:{width:36,height:36,borderRadius:8,background:perm.color+"12",border:"1px solid "+perm.color+"25",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,flexShrink:0}},perm.icon),
+              e("div",{style:{flex:1}},
+                e("div",{style:{display:"flex",alignItems:"center",gap:8,marginBottom:2}},e("span",{style:{fontSize:12,fontWeight:600}},perm.area),e("span",{style:{fontSize:9,padding:"2px 6px",borderRadius:4,background:perm.color+"12",color:perm.color,fontWeight:600}},perm.level)),
+                e("div",{style:{fontSize:11,color:C.textDim}},perm.scope)
+              )
+            )
+          )
+        )
+      )
+    );
+  }
+
+  function bpView(bpData, expandedState, setExpandedState, expandedItemState, setExpandedItemState) {
+    return e("div",{style:{display:"flex",flexDirection:"column",gap:10}},
+      bpData.map((cat,ci)=>{
+        const catOpen=!!expandedState[ci];
+        return e("div",{key:ci,style:{borderRadius:12,border:"1px solid "+(catOpen?cat.color+"44":C.border),overflow:"hidden"}},
+          e("div",{onClick:()=>setExpandedState(p=>({...p,[ci]:!p[ci]})),style:{padding:"16px 20px",background:catOpen?cat.color+"06":C.surface,cursor:"pointer",display:"flex",alignItems:"center",gap:12}},
+            e("div",{style:{width:40,height:40,borderRadius:10,background:cat.color+"12",border:"1px solid "+cat.color+"25",display:"flex",alignItems:"center",justifyContent:"center",fontSize:18,flexShrink:0}},cat.icon),
+            e("div",{style:{flex:1}},e("div",{style:{fontSize:14,fontWeight:600,color:catOpen?cat.color:C.text}},cat.category),e("div",{style:{fontSize:11,color:C.textDim}},cat.items.filter(x=>x.type==="do").length+" do / "+cat.items.filter(x=>x.type==="dont").length+" don't")),
+            e("div",{style:{display:"flex",gap:6,alignItems:"center"}},
+              e("div",{style:{width:20,height:20,borderRadius:"50%",background:C.success+"12",border:"1px solid "+C.success+"30",display:"flex",alignItems:"center",justifyContent:"center",fontSize:10,fontWeight:700,color:C.success}},cat.items.filter(x=>x.type==="do").length),
+              e("div",{style:{width:20,height:20,borderRadius:"50%",background:C.danger+"12",border:"1px solid "+C.danger+"30",display:"flex",alignItems:"center",justifyContent:"center",fontSize:10,fontWeight:700,color:C.danger}},cat.items.filter(x=>x.type==="dont").length),
+              e("div",{style:{fontSize:14,color:catOpen?cat.color:C.textDim,marginLeft:6,transition:"transform 0.2s",transform:catOpen?"rotate(180deg)":"rotate(0deg)"}},"▼")
+            )
+          ),
+          catOpen?e("div",{style:{padding:"0 16px 16px",background:C.bg,display:"flex",flexDirection:"column",gap:6,animation:"slideIn 0.25s ease"}},
+            cat.items.map((item,ii)=>{
+              const itemKey=ci+"-"+ii; const itemOpen=!!expandedItemState[itemKey]; const isDo=item.type==="do";
+              return e("div",{key:ii,style:{borderRadius:8,border:"1px solid "+(isDo?C.success+"25":C.danger+"25"),overflow:"hidden",marginTop:ii===0?12:0}},
+                e("div",{onClick:()=>setExpandedItemState(p=>({...p,[itemKey]:!p[itemKey]})),style:{padding:"11px 14px",cursor:"pointer",display:"flex",alignItems:"center",gap:10,background:isDo?C.success+"04":C.danger+"04"}},
+                  e("div",{style:{width:22,height:22,borderRadius:6,flexShrink:0,background:isDo?C.success+"15":C.danger+"15",display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:700,color:isDo?C.success:C.danger}},isDo?"✓":"×"),
+                  e("span",{style:{fontSize:12,fontWeight:500,flex:1}},item.label),
+                  e("span",{style:{fontSize:11,color:C.textDim}},itemOpen?"▲":"▼")
+                ),
+                itemOpen?e("div",{style:{padding:"10px 14px 12px 46px",background:C.bg,fontSize:12,color:C.textMid,lineHeight:1.6,borderTop:"1px solid "+C.border,animation:"fadeIn 0.2s ease"}},item.detail):null
+              );
+            })
+          ):null
+        );
+      })
+    );
+  }
+
+  function bestPracticesView() {
+    return e("div",{style:{animation:"slideIn 0.5s ease"}},
+      e("div",{style:{marginBottom:28}},e("h2",{style:{fontSize:22,fontWeight:600,margin:"0 0 6px"}},"Best Practices"),e("p",{style:{fontSize:13,color:C.textDim,margin:0,maxWidth:720}},"Operational and build guidance for this system. Click a category, then each item for full detail.")),
+      e("div",{style:{marginBottom:20}},
+        e("div",{style:{fontSize:13,fontWeight:600,color:C.accent,marginBottom:10,textTransform:"uppercase",letterSpacing:"0.05em"}},"Operational"),
+        bpView(data.operationalBP,expandedBP,setExpandedBP,expandedBPItem,setExpandedBPItem)
+      ),
+      e("div",{style:{marginBottom:20}},
+        e("div",{style:{fontSize:13,fontWeight:600,color:C.purple,marginBottom:10,textTransform:"uppercase",letterSpacing:"0.05em"}},"Build"),
+        bpView(data.buildBP,expandedBuildBP,setExpandedBuildBP,expandedBuildBPItem,setExpandedBuildBPItem)
+      )
+    );
+  }
+
+  const viewMap={overview:overviewView,technology:technologyView,training:trainingView,workflows:workflowsView,configuration:configurationView,control:controlView,bestpractices:bestPracticesView};
+  const content=(viewMap[activeView]||overviewView)();
+
+  return e("div",{style:{display:"flex",minHeight:"100vh"}},
+    editorPanel(),
+    e("div",{style:{flex:1,minHeight:"100vh",background:C.bg,position:"relative",transition:"margin-left 0.3s ease",marginLeft:panelOpen?380:0}},
+      e("div",{style:{position:"fixed",inset:0,pointerEvents:"none",zIndex:0,backgroundImage:"linear-gradient("+C.border+"33 1px, transparent 1px), linear-gradient(90deg, "+C.border+"33 1px, transparent 1px)",backgroundSize:"60px 60px"}}),
+      e("div",{style:{position:"fixed",inset:0,pointerEvents:"none",zIndex:0}},
+        Array.from({length:12},(_,i)=>e("div",{key:i,style:{position:"absolute",width:2,height:2,borderRadius:"50%",background:C.accent,opacity:0,left:(Math.random()*100)+"%",top:"100%",animation:"floatUp 10s "+(i*0.9)+"s infinite ease-out"}}))
+      ),
+      e("header",{style:{position:"relative",zIndex:10,padding:"20px 28px 16px",borderBottom:"1px solid "+C.border,background:"linear-gradient(180deg,"+C.surface+" 0%,"+C.bg+" 100%)"}},
+        e("div",{style:{display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:10}},
+          e("div",{style:{display:"flex",alignItems:"center",gap:12}},
+            !panelOpen?e("button",{onClick:()=>setPanelOpen(true),title:"Open Editor",style:{width:32,height:32,borderRadius:6,border:"1px solid "+C.border,background:C.surface,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,color:C.accent,flexShrink:0,transition:"all 0.2s"}},"✏️"):null,
+            e("div",{style:{display:"flex",alignItems:"baseline",gap:4}},e("span",{style:{fontSize:20,fontWeight:700,color:C.logo,letterSpacing:"-0.02em"}},"MANAGE"),e("span",{style:{fontSize:20,fontWeight:700,color:C.accent,letterSpacing:"-0.02em"}},"AI")),
+            e("div",{style:{width:1,height:20,background:C.border}}),
+            e("div",null,
+              e("div",{style:{fontSize:12,fontWeight:600}},data.clientName+" — "+data.solutionName),
+              e("div",{style:{fontSize:9,color:C.textDim,marginTop:1,fontFamily:mono}},"Build Manual v"+data.version+" · "+data.stack)
+            )
+          ),
+          e("div",{style:{display:"flex",gap:2,background:C.surface2,borderRadius:8,padding:3,border:"1px solid "+C.border,flexWrap:"wrap"}},views.map(v=>navBtn(v)))
+        )
+      ),
+      e("main",{style:{position:"relative",zIndex:5,padding:"30px 28px",maxWidth:1400,margin:"0 auto"}},content),
+      e("footer",{style:{position:"relative",zIndex:5,padding:"16px 28px",borderTop:"1px solid "+C.border,display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:10}},
+        e("div",{style:{fontSize:11,color:C.textDim}},e("span",{style:{color:C.logo}},"MANAGE"),e("span",{style:{color:C.accent}},"AI"),e("span",{style:{marginLeft:8}},"· "+data.solutionName+" Build Manual v"+data.version+" · February 2026")),
+        e("div",{style:{fontSize:10,color:C.textDim,fontFamily:mono}},"CONFIDENTIAL — "+data.confidentialLine)
+      )
+    )
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(e(App));
+</script>
+</body>
+</html>
